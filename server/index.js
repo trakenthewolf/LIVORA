@@ -19,18 +19,28 @@ function clearSessionCookie(res) {
 
 function seed() {
   dbm.update(db => {
-    // admin user
-    if (!db.users.find(u => u.email === ADMIN_EMAIL.toLowerCase())) {
+    // admin user (env is source of truth for admin credentials)
+    const adminEmail = ADMIN_EMAIL.toLowerCase();
+    const existing = db.users.find(u => u.email === adminEmail);
+    if (!existing) {
       db.users.push({
         id: dbm.uid('usr_'),
         name: 'Admin LIVORA',
-        email: ADMIN_EMAIL.toLowerCase(),
+        email: adminEmail,
         passwordHash: auth.hashPassword(ADMIN_PASSWORD),
         role: 'admin',
         phone: '',
         createdAt: dbm.now()
       });
-      console.log(`[seed] Admin creado: ${ADMIN_EMAIL} / ${ADMIN_PASSWORD}`);
+      console.log(`[seed] Admin creado: ${adminEmail}`);
+    } else {
+      // keep admin credentials in sync with env
+      existing.role = 'admin';
+      existing.passwordHash = auth.hashPassword(ADMIN_PASSWORD);
+      if (!existing.name) existing.name = 'Admin LIVORA';
+    }
+    if (ADMIN_PASSWORD === 'Livora2026!' || adminEmail === 'admin@livora.com') {
+      console.warn('[seguridad] Estás usando credenciales admin por defecto. Configurá ADMIN_EMAIL y ADMIN_PASSWORD en variables de entorno.');
     }
     if (!db.products.length) {
       const seedProducts = [
@@ -602,6 +612,18 @@ const server = http.createServer(async (req, res) => {
       if (reqPath === '/') reqPath = '/index.html';
       // prevent path traversal
       const safe = path.normalize(reqPath).replace(/^(\.\.[/\\])+/, '');
+
+      // Block sensitive files/folders (never expose server code, db, env, git)
+      const lower = safe.toLowerCase();
+      const blockedPrefixes = ['/server', '/.git', '/data', '/node_modules'];
+      const blockedExact = ['/.env', '/.env.example', '/dockerfile', '/.dockerignore', '/nixpacks.toml', '/package.json', '/package-lock.json', '/readme-tienda.md', '/.gitignore'];
+      if (
+        blockedPrefixes.some(b => lower === b || lower.startsWith(b + '/')) ||
+        blockedExact.includes(lower) ||
+        path.basename(lower).startsWith('.env')
+      ) {
+        return notFound(res);
+      }
 
       // Serve uploads from configured UPLOADS_DIR (supports persistent volume)
       if (safe.startsWith('/assets/images/uploads/')) {
