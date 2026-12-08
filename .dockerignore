@@ -1,0 +1,9 @@
+.git
+.gitignore
+node_modules
+server/data/db.json
+server/data/*.tmp
+assets/images/uploads
+.env
+.DS_Store
+README-TIENDA.md
