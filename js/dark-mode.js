@@ -1,17 +1,23 @@
 /**
- * LEVEECEIA - Dark Mode
+ * LIVORA - Dark Mode
+ * Default: light (brand). Dark only if user explicitly selected it.
  */
 function initDarkMode() {
   const toggle = document.getElementById('themeToggle');
-  if (!toggle) return;
+  if (!toggle) {
+    // still respect explicit saved choice
+    const savedTheme = localStorage.getItem('leveeceia_theme');
+    if (savedTheme) document.documentElement.setAttribute('data-theme', savedTheme);
+    return;
+  }
 
   const savedTheme = localStorage.getItem('leveeceia_theme');
-  const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
 
-  if (savedTheme) {
+  // Only apply dark when the user explicitly chose it.
+  if (savedTheme === 'dark' || savedTheme === 'light') {
     document.documentElement.setAttribute('data-theme', savedTheme);
-  } else if (prefersDark) {
-    document.documentElement.setAttribute('data-theme', 'dark');
+  } else {
+    document.documentElement.setAttribute('data-theme', 'light');
   }
 
   toggle.addEventListener('click', () => {
@@ -19,11 +25,5 @@ function initDarkMode() {
     const next = current === 'dark' ? 'light' : 'dark';
     document.documentElement.setAttribute('data-theme', next);
     localStorage.setItem('leveeceia_theme', next);
-  });
-
-  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', (e) => {
-    if (!localStorage.getItem('leveeceia_theme')) {
-      document.documentElement.setAttribute('data-theme', e.matches ? 'dark' : 'light');
-    }
   });
 }

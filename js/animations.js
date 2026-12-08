@@ -2,6 +2,7 @@
  * LEVEECEIA - Scroll Animations (estilo Framer Motion)
  */
 function initScrollAnimations() {
+  document.documentElement.classList.add('js-animations');
   const reveals = document.querySelectorAll('.reveal:not(.reveal--visible)');
   const staggers = document.querySelectorAll('.stagger-children:not(.stagger-children--visible)');
 

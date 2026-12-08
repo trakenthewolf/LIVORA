@@ -1,37 +1,38 @@
-/* Scroll reveal animations */
-.reveal {
+/* Scroll reveal animations - only hide when JS animation system is active */
+.js-animations .reveal {
   opacity: 0;
   transform: translateY(30px);
   transition: opacity 0.8s cubic-bezier(0.4, 0, 0.2, 1),
               transform 0.8s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-.reveal--visible {
+.js-animations .reveal--visible,
+.js-animations .reveal.visible {
   opacity: 1;
   transform: translateY(0);
 }
 
-.reveal--left {
+.js-animations .reveal--left {
   transform: translateX(-30px);
 }
-
-.reveal--left.reveal--visible {
+.js-animations .reveal--left.reveal--visible,
+.js-animations .reveal--left.visible {
   transform: translateX(0);
 }
 
-.reveal--right {
+.js-animations .reveal--right {
   transform: translateX(30px);
 }
-
-.reveal--right.reveal--visible {
+.js-animations .reveal--right.reveal--visible,
+.js-animations .reveal--right.visible {
   transform: translateX(0);
 }
 
-.reveal--scale {
+.js-animations .reveal--scale {
   transform: scale(0.95);
 }
-
-.reveal--scale.reveal--visible {
+.js-animations .reveal--scale.reveal--visible,
+.js-animations .reveal--scale.visible {
   transform: scale(1);
 }
 
@@ -43,45 +44,34 @@
 .reveal--delay-6 { transition-delay: 0.6s; }
 
 /* Stagger children */
-.stagger-children > * {
+.js-animations .stagger-children > * {
   opacity: 0;
   transform: translateY(20px);
   transition: opacity 0.6s cubic-bezier(0.4, 0, 0.2, 1),
               transform 0.6s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-.stagger-children--visible > *:nth-child(1) { transition-delay: 0.05s; opacity: 1; transform: translateY(0); }
-.stagger-children--visible > *:nth-child(2) { transition-delay: 0.1s; opacity: 1; transform: translateY(0); }
-.stagger-children--visible > *:nth-child(3) { transition-delay: 0.15s; opacity: 1; transform: translateY(0); }
-.stagger-children--visible > *:nth-child(4) { transition-delay: 0.2s; opacity: 1; transform: translateY(0); }
-.stagger-children--visible > *:nth-child(5) { transition-delay: 0.25s; opacity: 1; transform: translateY(0); }
-.stagger-children--visible > *:nth-child(6) { transition-delay: 0.3s; opacity: 1; transform: translateY(0); }
-.stagger-children--visible > *:nth-child(7) { transition-delay: 0.35s; opacity: 1; transform: translateY(0); }
-.stagger-children--visible > *:nth-child(8) { transition-delay: 0.4s; opacity: 1; transform: translateY(0); }
+.js-animations .stagger-children--visible > *:nth-child(1) { transition-delay: 0.05s; opacity: 1; transform: translateY(0); }
+.js-animations .stagger-children--visible > *:nth-child(2) { transition-delay: 0.1s; opacity: 1; transform: translateY(0); }
+.js-animations .stagger-children--visible > *:nth-child(3) { transition-delay: 0.15s; opacity: 1; transform: translateY(0); }
+.js-animations .stagger-children--visible > *:nth-child(4) { transition-delay: 0.2s; opacity: 1; transform: translateY(0); }
+.js-animations .stagger-children--visible > *:nth-child(5) { transition-delay: 0.25s; opacity: 1; transform: translateY(0); }
+.js-animations .stagger-children--visible > *:nth-child(6) { transition-delay: 0.3s; opacity: 1; transform: translateY(0); }
+.js-animations .stagger-children--visible > *:nth-child(7) { transition-delay: 0.35s; opacity: 1; transform: translateY(0); }
+.js-animations .stagger-children--visible > *:nth-child(8) { transition-delay: 0.4s; opacity: 1; transform: translateY(0); }
 
 /* Hover lift */
 .hover-lift {
   transition: transform var(--transition-smooth), box-shadow var(--transition-smooth);
 }
-
 .hover-lift:hover {
   transform: translateY(-4px);
   box-shadow: var(--shadow-medium);
 }
 
-/* Fade in page */
-.page-enter {
-  animation: pageEnter 0.6s cubic-bezier(0.4, 0, 0.2, 1) forwards;
-}
-
-@keyframes pageEnter {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
+/* Page enter */
+.page-enter { animation: pageEnter 0.6s cubic-bezier(0.4, 0, 0.2, 1) forwards; }
+@keyframes pageEnter { from { opacity: 0; } to { opacity: 1; } }
 
 /* Loading skeleton */
 .skeleton {
@@ -89,33 +79,13 @@
   background-size: 200% 100%;
   animation: skeleton 1.5s ease-in-out infinite;
 }
+@keyframes skeleton { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
 
-@keyframes skeleton {
-  0% { background-position: 200% 0; }
-  100% { background-position: -200% 0; }
-}
+/* Image lazy load fade - fail open (never hide content completely) */
+img[loading="lazy"] { opacity: 1; transition: opacity 0.4s ease; }
+img[loading="lazy"].loaded { opacity: 1; }
 
-/* Image lazy load fade */
-img[loading="lazy"] {
-  opacity: 0;
-  transition: opacity 0.5s ease;
-}
+.parallax { will-change: transform; }
 
-img[loading="lazy"].loaded {
-  opacity: 1;
-}
-
-/* Parallax subtle */
-.parallax {
-  will-change: transform;
-}
-
-/* Wishlist heart animation */
-@keyframes heartBeat {
-  0%, 100% { transform: scale(1); }
-  50% { transform: scale(1.2); }
-}
-
-.wishlist-animate {
-  animation: heartBeat 0.4s ease;
-}
+@keyframes heartBeat { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.2); } }
+.wishlist-animate { animation: heartBeat 0.4s ease; }
