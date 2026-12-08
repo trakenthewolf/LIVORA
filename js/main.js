@@ -10,6 +10,7 @@ document.addEventListener('DOMContentLoaded', () => {
   initNewsletter();
   initLazyLoad();
   initCatalogLinks();
+  initStoreBanners();
 
   if (typeof initScrollAnimations === 'function') initScrollAnimations();
   if (typeof initDarkMode === 'function') initDarkMode();
@@ -157,13 +158,14 @@ function renderProductCard(product, basePath = '', options = {}) {
   const ctaHTML = product.consultWhatsApp
     ? `<a href="${waLink}" class="product-card__catalog-link" target="_blank" rel="noopener">${consultLabel}</a>`
     : (hasCart
-        ? `<button class="product-card__catalog-link product-card__add-cart" data-add-product="${product.id}" type="button">Agregar al carrito</button>`
+        ? `<button class="product-card__catalog-link product-card__add-cart" data-add-cart="${product.id}" type="button">Agregar al carrito</button>`
         : `<a href="${mlUrl}" class="product-card__catalog-link" data-catalog ${mlUrl.startsWith('http') ? 'target="_blank" rel="noopener"' : ''}>${catalogLabel}</a>`);
 
   return `
     <article class="product-card reveal" data-product-id="${product.id}" data-line="${product.line || ''}">
       <div class="product-card__media">
         ${badgeHTML}
+        ${discountHTML}
         <img class="product-card__image" src="${imagePath}" alt="${product.name}" loading="lazy">
         <div class="product-card__overlay">
           <button class="product-card__quick-view" data-quick-view="${product.id}">${quickViewLabel}</button>
@@ -189,4 +191,39 @@ function renderProductGrid(containerId, products, basePath = '', options = {}) {
   }
   container.innerHTML = products.map(p => renderProductCard(p, basePath, options)).join('');
   if (typeof initScrollAnimations === 'function') initScrollAnimations();
+}
+
+
+function initStoreBanners() {
+  const apply = () => {
+    const cfg = window.LEVEECEIA_CONFIG || {};
+    const ann = document.getElementById('announcementBar');
+    if (ann && cfg.announcement) ann.textContent = cfg.announcement;
+
+    const promo = document.getElementById('promoBanner');
+    const promoText = document.getElementById('promoBannerText');
+    const promoLink = document.getElementById('promoBannerLink');
+    const promoClose = document.getElementById('promoBannerClose');
+    if (!promo || !promoText || !promoLink) return;
+
+    const enabled = !!cfg.promoBannerEnabled && !!(cfg.promoBannerText && cfg.promoBannerText.trim());
+    const hidden = localStorage.getItem('livora_promo_closed') === (cfg.promoBannerText || '');
+    if (enabled && !hidden) {
+      promoText.textContent = cfg.promoBannerText;
+      const href = cfg.promoBannerLink || (document.body.dataset.base || '') + 'pages/tienda.html';
+      promoLink.setAttribute('href', href);
+      promo.style.display = '';
+    } else {
+      promo.style.display = 'none';
+    }
+    if (promoClose && !promoClose.dataset.bound) {
+      promoClose.dataset.bound = '1';
+      promoClose.addEventListener('click', () => {
+        localStorage.setItem('livora_promo_closed', (window.LEVEECEIA_CONFIG && window.LEVEECEIA_CONFIG.promoBannerText) || '1');
+        promo.style.display = 'none';
+      });
+    }
+  };
+  apply();
+  window.addEventListener('livora:config', apply);
 }

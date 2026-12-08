@@ -20,15 +20,18 @@
       subtotalEl.textContent=LivoraStore.money(0); shippingEl.textContent=LivoraStore.money(0); totalEl.textContent=LivoraStore.money(0);
       return false;
     }
-    itemsEl.innerHTML = cart.map(it=>`
+    itemsEl.innerHTML = cart.map(it=>{
+      const variant = [it.size ? `Talle: ${it.size}` : '', it.color ? `Color: ${it.color}` : ''].filter(Boolean).join(' · ');
+      return `
       <div class="checkout-item">
         <img src="${imgSrc(it.image)}" alt="${it.name}" class="checkout-item__img">
         <div class="checkout-item__info">
           <p class="checkout-item__name">${it.name}</p>
+          ${variant ? `<p class="checkout-item__variant">${variant}</p>` : ''}
           <p class="checkout-item__meta">${it.quantity} x ${LivoraStore.money(it.price)}</p>
         </div>
         <p class="checkout-item__total">${LivoraStore.money(it.price*it.quantity)}</p>
-      </div>`).join('');
+      </div>`;}).join('');
     const sub = LivoraStore.subtotal();
     const ship = shippingFor(sub);
     subtotalEl.textContent = LivoraStore.money(sub);
@@ -120,13 +123,21 @@
         return;
       }
       // No MP configured: show manual confirmation / WhatsApp fallback
-      const msg = `Hola! Hice un pedido en LIVORA (${order.number}). Total: ${LivoraStore.money(order.total)}. Quisiera coordinar el pago y envío.`;
+      const msg = `Hola! Hice un pedido en LIVORA (${order.number}). Total: ${LivoraStore.money(order.total)}. Quisiera coordinar el pago y envío.`; 
+      const bank = (LEVEECEIA_CONFIG.bankAlias || LEVEECEIA_CONFIG.bankCbu) ? `
+        <div class="checkout-bank">
+          <p class="checkout-bank__title">Datos para transferencia (Santander)</p>
+          ${LEVEECEIA_CONFIG.bankHolder ? `<p><strong>Titular:</strong> ${LEVEECEIA_CONFIG.bankHolder}</p>` : ''}
+          ${LEVEECEIA_CONFIG.bankAlias ? `<p><strong>Alias:</strong> ${LEVEECEIA_CONFIG.bankAlias}</p>` : ''}
+          ${LEVEECEIA_CONFIG.bankCbu ? `<p><strong>CBU:</strong> ${LEVEECEIA_CONFIG.bankCbu}</p>` : ''}
+        </div>` : '';
       showResult(`
         <div class="checkout-result__card checkout-result__card--ok">
           <p class="checkout-result__eyebrow">Pedido recibido</p>
           <h2 class="checkout-result__title">¡Recibimos tu pedido!</h2>
           <p class="checkout-result__text">Tu pedido <strong>${order.number}</strong> fue registrado por un total de <strong>${LivoraStore.money(order.total)}</strong>.</p>
-          <p class="checkout-result__text">Para completar el pago, escribinos por WhatsApp y te pasamos los medios disponibles (transferencia / Mercado Pago).</p>
+          <p class="checkout-result__text">Para completar el pago, escribinos por WhatsApp o transferinos a la cuenta Santander y envianos el comprobante.</p>
+          ${bank}
           <div class="checkout-result__actions">
             <a class="btn btn--primary" href="https://wa.me/${LEVEECEIA_CONFIG.whatsapp}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener"><span>Coordinar pago por WhatsApp</span></a>
             <a class="btn btn--outline" href="tienda.html"><span>Seguir comprando</span></a>

@@ -19,7 +19,20 @@ const EMPTY_DB = {
     freeShippingMin: 120000,
     shippingFlat: 6000,
     mercadoPagoAccessToken: '',
-    announcement: 'Nuevos ingresos disponibles | Envíos a todo el país'
+    announcement: 'Nuevos ingresos disponibles | Envíos a todo el país',
+    promoBannerEnabled: false,
+    promoBannerText: '',
+    promoBannerLink: '',
+    bankAlias: '',
+    bankCbu: '',
+    bankHolder: '',
+    bankName: 'Santander',
+    categories: [
+      { id: 'lenceria', name: 'Lencería', subcategories: ['Conjuntos', 'Bodies', 'Tops', 'Bombachas'] },
+      { id: 'portacosmeticos', name: 'Portacosméticos', subcategories: ['Neceser', 'Organizadores', 'Estuches'] },
+      { id: 'maquillaje', name: 'Maquillaje', subcategories: ['Labiales', 'Gloss', 'Sets'] },
+      { id: 'accesorios', name: 'Accesorios', subcategories: ['Billeteras', 'Carteras', 'Bolsos', 'Otros'] }
+    ]
   }
 };
 
@@ -35,7 +48,10 @@ function readDb() {
   try {
     const raw = fs.readFileSync(DB_PATH, 'utf8');
     const data = JSON.parse(raw);
-    return { ...EMPTY_DB, ...data, settings: { ...EMPTY_DB.settings, ...(data.settings || {}) } };
+    const settings = { ...EMPTY_DB.settings, ...(data.settings || {}) };
+    // ensure categories exist
+    if (!Array.isArray(settings.categories) || !settings.categories.length) settings.categories = EMPTY_DB.settings.categories;
+    return { ...EMPTY_DB, ...data, settings };
   } catch (e) {
     return JSON.parse(JSON.stringify(EMPTY_DB));
   }
@@ -46,14 +62,13 @@ function writeDb(db) {
   const tmp = DB_PATH + '.tmp';
   fs.writeFileSync(tmp, JSON.stringify(db, null, 2));
   fs.renameSync(tmp, DB_PATH);
-  return db;
 }
 
 function update(mutator) {
   const db = readDb();
-  const result = mutator(db) || db;
+  const result = mutator(db);
   writeDb(db);
-  return result;
+  return result === undefined ? db : result;
 }
 
 function uid(prefix = '') {
@@ -68,7 +83,7 @@ function slugify(str) {
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
-    .slice(0, 80) || 'producto';
+    .slice(0, 80) || 'item';
 }
 
-module.exports = { readDb, writeDb, update, uid, now, slugify, ensureDb };
+module.exports = { readDb, writeDb, update, uid, now, slugify, EMPTY_DB };

@@ -2179,3 +2179,102 @@ body[data-page="nueva-coleccion"] .page-content {
 [data-theme="dark"] .account-auth__divider::before,[data-theme="dark"] .account-auth__divider::after{ background:rgba(240,232,228,.12); }
 [data-theme="dark"] .google-signin-note{ color:#CFC2BC; }
 [data-theme="dark"] .google-signin-note code{ background:#3a2f2f; color:#F0E8E4; }
+
+
+/* Product variants / gallery / toast / admin image manager */
+.product-detail__gallery{display:flex;flex-direction:column;gap:1rem;}
+.product-detail__mainimg{position:relative;background:#f5efea;border:1px solid rgba(91,24,36,.08);overflow:hidden;}
+.product-detail__image{width:100%;aspect-ratio:4/5;object-fit:cover;background:#efe7e1;display:block;}
+.product-detail__thumbs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.75rem;}
+.product-detail__thumb{border:1px solid rgba(91,24,36,.12);background:#f5efea;padding:0;cursor:pointer;aspect-ratio:1/1;overflow:hidden;opacity:.7;transition:all .2s ease;}
+.product-detail__thumb img{width:100%;height:100%;object-fit:cover;display:block;}
+.product-detail__thumb.is-active,.product-detail__thumb:hover{opacity:1;border-color:#6B2532;}
+.product-detail__badge{position:absolute;top:14px;left:14px;z-index:2;background:#6B2532;color:#fff;font-size:.62rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;padding:.55rem .8rem;}
+.product-detail__discount{position:absolute;top:14px;right:14px;z-index:2;background:#FFF9F6;color:#6B2532;border:1px solid rgba(107,37,50,.16);font-size:.72rem;font-weight:700;padding:.55rem .7rem;}
+
+.product-option{margin:0 0 1.25rem;}
+.product-option__label{font-size:.68rem;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#5B1824;margin:0 0 .7rem;}
+.product-option__value{color:#8a6a62;font-weight:600;margin-left:.35rem;letter-spacing:.02em;text-transform:none;}
+.product-option__choices{display:flex;flex-wrap:wrap;gap:.65rem;}
+.option-pill{min-width:48px;padding:.8rem .95rem;border:1px solid rgba(91,24,36,.22);background:#fff;color:#3d2f2c;font:inherit;font-size:.8rem;cursor:pointer;transition:all .2s ease;}
+.option-pill:hover{border-color:#6B2532;}
+.option-pill.is-active{background:#6B2532;color:#fff;border-color:#6B2532;}
+.color-pill{display:inline-flex;align-items:center;gap:.55rem;padding:.7rem .9rem;border:1px solid rgba(91,24,36,.22);background:#fff;color:#3d2f2c;font:inherit;font-size:.8rem;cursor:pointer;transition:all .2s ease;}
+.color-pill__dot{width:18px;height:18px;border-radius:999px;border:1px solid rgba(0,0,0,.12);flex:0 0 auto;}
+.color-pill.is-active{border-color:#6B2532;box-shadow:inset 0 0 0 1px #6B2532;background:#FBF8F5;}
+
+.cart-item__variant,.checkout-item__variant{margin:.15rem 0 .35rem;font-size:.78rem;color:#8a6a62;}
+
+/* Toast aligned with brand */
+.livora-toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(16px);background:transparent;color:inherit;padding:0;border-radius:0;z-index:5000;opacity:0;pointer-events:none;transition:all .25s ease;box-shadow:none;max-width:min(560px,calc(100vw - 32px));width:max-content;}
+.livora-toast--show{opacity:1;transform:translateX(-50%) translateY(0);pointer-events:auto;}
+.livora-toast__inner{display:flex;align-items:center;gap:1rem;background:#FFF9F6;color:#3d2f2c;padding:.9rem 1rem;border:1px solid rgba(107,37,50,.14);box-shadow:0 14px 40px rgba(60,42,42,.12);}
+.livora-toast__inner.is-warn{border-color:rgba(162,59,59,.25);}
+.livora-toast__img{width:52px;height:62px;object-fit:cover;background:#efe7e1;flex:0 0 auto;}
+.livora-toast__icon{width:34px;height:34px;border-radius:999px;background:#6B2532;color:#fff;display:flex;align-items:center;justify-content:center;font-size:.9rem;flex:0 0 auto;}
+.livora-toast__copy{min-width:0;}
+.livora-toast__title{margin:0 0 .2rem;font-size:.64rem;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:#6B2532;}
+.livora-toast__msg{margin:0;font-size:.86rem;line-height:1.5;color:#3d2f2c;}
+.livora-toast__link{margin-left:auto;font-size:.68rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#6B2532;text-decoration:none;border-bottom:1px solid rgba(107,37,50,.35);white-space:nowrap;padding-bottom:2px;}
+
+/* Admin image manager */
+.admin-label{font-size:.72rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#5B1824;}
+.admin-images-block__head{display:flex;justify-content:space-between;gap:1rem;align-items:center;margin-bottom:.75rem;flex-wrap:wrap;}
+.admin-images-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:1rem;}
+.admin-image-item{border:1px solid rgba(91,24,36,.12);background:#fff;}
+.admin-image-item.is-main{border-color:#6B2532;box-shadow:inset 0 0 0 1px #6B2532;}
+.admin-image-item img{width:100%;aspect-ratio:4/5;object-fit:cover;display:block;background:#efe7e1;}
+.admin-image-item__bar{padding:.6rem;}
+.admin-image-item__tag{display:inline-block;font-size:.58rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#6B2532;margin-bottom:.45rem;}
+.admin-image-item__actions{display:flex;gap:.6rem;flex-wrap:wrap;}
+.admin-image-item__actions .admin-link{margin-right:0;font-size:.74rem;}
+.admin-images-empty{padding:1rem;border:1px dashed rgba(91,24,36,.2);color:#7a6f6c;font-size:.86rem;margin:0;}
+.admin-images-add{display:grid;grid-template-columns:1fr auto;gap:.75rem;margin-top:.9rem;}
+.admin-upload-btn{cursor:pointer;}
+.admin-price-old{margin-left:.5rem;color:#9a8f8c;text-decoration:line-through;font-size:.8rem;}
+
+/* Checkout bank box */
+.checkout-bank{margin-top:1rem;padding:1rem 1.1rem;background:#fff;border:1px solid rgba(91,24,36,.1);text-align:left;}
+.checkout-bank__title{margin:0 0 .6rem;font-size:.68rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#6B2532;}
+.checkout-bank p{margin:.25rem 0;color:#4a3f3c;font-size:.9rem;}
+
+/* Dark mode for new blocks */
+[data-theme="dark"] .product-detail__mainimg,
+[data-theme="dark"] .product-detail__thumb,
+[data-theme="dark"] .admin-image-item,
+[data-theme="dark"] .option-pill,
+[data-theme="dark"] .color-pill,
+[data-theme="dark"] .livora-toast__inner,
+[data-theme="dark"] .checkout-bank{background:#342B2A;border-color:rgba(246,241,238,.14);color:#F6F1EE;}
+[data-theme="dark"] .option-pill.is-active{background:#C9A46A;color:#2A2322;border-color:#C9A46A;}
+[data-theme="dark"] .product-option__label,
+[data-theme="dark"] .admin-label,
+[data-theme="dark"] .checkout-bank__title,
+[data-theme="dark"] .livora-toast__title{color:#E0C48D;}
+[data-theme="dark"] .product-option__value,
+[data-theme="dark"] .cart-item__variant,
+[data-theme="dark"] .checkout-item__variant,
+[data-theme="dark"] .livora-toast__msg,
+[data-theme="dark"] .checkout-bank p,
+[data-theme="dark"] .admin-images-empty{color:#E8DEDA;}
+[data-theme="dark"] .livora-toast__link{color:#E0C48D;border-bottom-color:rgba(224,196,141,.45);}
+[data-theme="dark"] .product-detail__discount{background:#3A302F;color:#F6F1EE;border-color:rgba(246,241,238,.16);}
+[data-theme="dark"] .product-detail__thumb.is-active,
+[data-theme="dark"] .admin-image-item.is-main,
+[data-theme="dark"] .color-pill.is-active{border-color:#E0C48D;box-shadow:inset 0 0 0 1px #E0C48D;}
+
+@media (max-width: 700px){
+  .product-detail__thumbs{grid-template-columns:repeat(4,minmax(0,1fr));}
+  .livora-toast__inner{align-items:flex-start;}
+  .livora-toast__link{margin-left:0;}
+  .livora-toast__inner{flex-wrap:wrap;}
+}
+
+
+/* Promo banner (future: Black Friday / liquidación) */
+.promo-banner{position:relative;display:flex;align-items:center;justify-content:center;gap:1rem;padding:.8rem 3rem;background:#6B2532;color:#FFF9F6;text-align:center;}
+.promo-banner__link{color:inherit;text-decoration:none;}
+.promo-banner__text{font-size:.72rem;font-weight:700;letter-spacing:.18em;text-transform:uppercase;line-height:1.6;}
+.promo-banner__close{position:absolute;right:12px;top:50%;transform:translateY(-50%);background:none;border:none;color:#FFF9F6;font-size:1.2rem;line-height:1;cursor:pointer;opacity:.85;}
+.promo-banner__close:hover{opacity:1;}
+[data-theme="dark"] .promo-banner{background:#8A3A48;color:#FFF9F6;}

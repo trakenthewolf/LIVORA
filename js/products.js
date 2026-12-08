@@ -58,6 +58,7 @@ function openQuickView(product) {
     ? `<span class="quick-view-modal__price quick-view-modal__price--old">${formatPrice(product.oldPrice)}</span>`
     : '';
   const priceHTML = `<span class="quick-view-modal__price">${formatPrice(product.price)}</span>`;
+  const discountHTML = (product.oldPrice && Number(product.oldPrice) > Number(product.price)) ? `<span class="product-detail__discount" style="position:static;margin-left:.5rem;">-${Math.round((1-(Number(product.price)/Number(product.oldPrice)))*100)}%</span>` : '';
   const consultLabel = typeof t === 'function' ? t('consultWhatsAppBtn') : 'Consultar por WhatsApp';
   const catalogLabel = typeof t === 'function' ? t('viewInCatalogBtn') : 'Ver en la tienda';
   const waLink = `https://wa.me/${LEVEECEIA_CONFIG.whatsapp}?text=${encodeURIComponent('Hola! Quiero consultar por: ' + product.name)}`;
@@ -86,6 +87,7 @@ function openQuickView(product) {
       <div class="quick-view-modal__prices">
         ${oldPriceHTML}
         ${priceHTML}
+        ${discountHTML}
       </div>
       <p class="quick-view-modal__desc">${product.description}</p>
       <div class="quick-view-modal__actions">
@@ -97,7 +99,15 @@ function openQuickView(product) {
   document.getElementById('quickViewClose')?.addEventListener('click', closeQuickView);
   const qvAdd = document.getElementById('qvAddCartBtn');
   if (qvAdd && typeof window.LivoraStore !== 'undefined') {
-    qvAdd.addEventListener('click', () => { window.LivoraStore.addItem(product, 1); });
+    qvAdd.addEventListener('click', () => {
+      const hasVariants = (product.sizes && product.sizes.length) || (product.colors && product.colors.length);
+      if (hasVariants) {
+        const base = window.location.pathname.includes('/pages/') ? '' : 'pages/';
+        window.location.href = `${base}producto.html?id=${encodeURIComponent(product.id)}&select=1`;
+        return;
+      }
+      window.LivoraStore.addItem(product, 1);
+    });
   }
   modal.classList.add('quick-view-modal--open');
   document.body.style.overflow = 'hidden';

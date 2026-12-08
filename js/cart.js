@@ -13,35 +13,91 @@ const LivoraStore = (() => {
     window.dispatchEvent(new CustomEvent('livora:cartchange', { detail: { cart } }));
     renderCartBadge();
   }
-  function addItem(product, qty = 1) {
-    const cart = getCart();
-    const found = cart.find(i => i.id === product.id);
-    if (found) found.quantity = Math.min(99, (found.quantity || 1) + qty);
-    else cart.push({ id: product.id, name: product.name, price: Number(product.price||0), image: product.image, quantity: Math.max(1, qty), slug: product.slug });
-    saveCart(cart);
-    notify(`${product.name} se agregó al carrito`);
+  function variantKey(item) {
+    return [item.id, item.size || '', item.color || ''].join('||');
   }
-  function updateQty(id, qty) {
+  function addItem(product, qty = 1, opts = {}) {
+    const cart = getCart();
+    const size = (opts.size || '').trim();
+    const color = (opts.color || '').trim();
+    // enforce variant selection when product has options
+    const sizes = Array.isArray(product.sizes) ? product.sizes : [];
+    const colors = Array.isArray(product.colors) ? product.colors : [];
+    if (sizes.length && !size) { notify('Elegí un talle antes de agregar al carrito.', 'warn'); return false; }
+    if (colors.length && !color) { notify('Elegí un color antes de agregar al carrito.', 'warn'); return false; }
+
+    const key = variantKey({ id: product.id, size, color });
+    const found = cart.find(i => variantKey(i) === key);
+    if (found) found.quantity = Math.min(99, (found.quantity || 1) + qty);
+    else cart.push({
+      id: product.id,
+      name: product.name,
+      price: Number(product.price||0),
+      image: (product.images && product.images[0]) || product.image || '',
+      quantity: Math.max(1, qty),
+      slug: product.slug,
+      size,
+      color,
+      line: product.line || '',
+      category: product.category || ''
+    });
+    saveCart(cart);
+    notify(`${product.name}${size ? ` · Talle ${size}` : ''}${color ? ` · ${color}` : ''} se agregó a tu carrito.`, 'success', product);
+    return true;
+  }
+  function updateQty(keyOrId, qty) {
     let cart = getCart();
-    const it = cart.find(i => i.id === id);
+    const it = cart.find(i => variantKey(i) === keyOrId || i.id === keyOrId);
     if (!it) return;
     it.quantity = Math.max(1, Math.min(99, qty|0));
     saveCart(cart);
   }
-  function removeItem(id) {
-    saveCart(getCart().filter(i => i.id !== id));
+  function removeItem(keyOrId) {
+    saveCart(getCart().filter(i => !(variantKey(i) === keyOrId || (keyOrId && !String(keyOrId).includes('||') && i.id === keyOrId))));
   }
   function clear() { saveCart([]); }
   function count() { return getCart().reduce((s,i)=>s + (Number(i.quantity)||0), 0); }
   function subtotal() { return getCart().reduce((s,i)=>s + (Number(i.price)||0) * (Number(i.quantity)||0), 0); }
 
-  function formatARS(n) {
+  function money(n) {
     const num = Number(n || 0);
-    return '$' + num.toLocaleString('es-AR');
+    return num.toLocaleString('es-AR', { style: 'currency', currency: 'ARS', maximumFractionDigits: 0 });
   }
 
-  async function api(path, opts = {}) {
-    const res = await fetch(path, {
+  function escapeHtml(str) {
+    return String(str||'').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  }
+
+  function notify(msg, type = 'success', product = null) {
+    let el = document.querySelector('.livora-toast');
+    if (!el) { el = document.createElement('div'); el.className = 'livora-toast'; document.body.appendChild(el); }
+    const img = product ? ((product.images && product.images[0]) || product.image || '') : '';
+    const imgSrc = img ? (img.startsWith('http') || img.startsWith('/') ? img : (location.pathname.includes('/pages/') ? '../'+img.replace(/^\.\//,'') : img)) : '';
+    el.innerHTML = `
+      <div class="livora-toast__inner ${type === 'warn' ? 'is-warn' : ''}">
+        ${imgSrc ? `<img class="livora-toast__img" src="${imgSrc}" alt="">` : `<span class="livora-toast__icon">✓</span>`}
+        <div class="livora-toast__copy">
+          <p class="livora-toast__title">${type === 'warn' ? 'Falta elegir una opción' : 'Agregado al carrito'}</p>
+          <p class="livora-toast__msg">${escapeHtml(msg)}</p>
+        </div>
+        <a class="livora-toast__link" href="${location.pathname.includes('/pages/') ? 'carrito.html' : 'pages/carrito.html'}">Ver carrito</a>
+      </div>`;
+    el.classList.add('livora-toast--show');
+    clearTimeout(el._t);
+    el._t = setTimeout(()=>el.classList.remove('livora-toast--show'), 2800);
+  }
+
+  function renderCartBadge() {
+    const badges = [
+      document.getElementById('cartBadge'),
+      ...document.querySelectorAll('[data-cart-count]')
+    ].filter(Boolean);
+    const n = count();
+    badges.forEach(badge => { badge.textContent = n; badge.style.display = n > 0 ? '' : 'none'; });
+  }
+
+  async function api(url, opts = {}) {
+    const res = await fetch(url, {
       headers: { 'Content-Type': 'application/json', ...(opts.headers||{}) },
       credentials: 'same-origin',
       ...opts
@@ -52,49 +108,46 @@ const LivoraStore = (() => {
   }
 
   async function getMe() {
-    try { return (await api('/api/auth/me', { method: 'GET' })).user; }
+    try { const d = await api((location.pathname.includes('/pages/')?'../':'') + 'api/auth/me'); return d.user; }
     catch { return null; }
   }
 
-  function notify(msg) {
-    let el = document.querySelector('.livora-toast');
-    if (!el) {
-      el = document.createElement('div');
-      el.className = 'livora-toast';
-      document.body.appendChild(el);
-    }
-    el.textContent = msg;
-    el.classList.add('livora-toast--show');
-    clearTimeout(el._t);
-    el._t = setTimeout(()=> el.classList.remove('livora-toast--show'), 2200);
-  }
-
-  function renderCartBadge() {
-    const n = count();
-    document.querySelectorAll('[data-cart-count]').forEach(el => {
-      el.textContent = n;
-      el.style.display = n > 0 ? '' : 'none';
-    });
-  }
-
-  function money(n) { return formatARS(n); }
-
-  return { getCart, saveCart, addItem, updateQty, removeItem, clear, count, subtotal, formatARS, money, api, getMe, notify, renderCartBadge };
+  window.LivoraStore = { getCart, saveCart, addItem, updateQty, removeItem, clear, count, subtotal, money, api, getMe, renderCartBadge, variantKey, notify };
+  document.addEventListener('DOMContentLoaded', renderCartBadge);
+  return window.LivoraStore;
 })();
-window.LivoraStore = LivoraStore;
-document.addEventListener('DOMContentLoaded', () => {
-  LivoraStore.renderCartBadge();
-  // Global add-to-cart buttons (product cards)
-  document.addEventListener('click', (e) => {
-    const btn = e.target.closest('[data-add-product]');
-    if (!btn) return;
-    e.preventDefault();
-    const id = btn.getAttribute('data-add-product');
-    // try local products, then fetch
-    const local = (window.LEVEECEIA_PRODUCTS || window.PRODUCTS || []).find(p => p.id === id);
-    if (local) { LivoraStore.addItem({ ...local, stock: local.stock ?? 99 }, 1); return; }
-    fetch((window.location.pathname.includes('/pages/') ? '../' : '') + 'api/products/' + encodeURIComponent(id), {credentials:'same-origin'})
-      .then(r=>r.json()).then(d=>{ if(d.product) LivoraStore.addItem(d.product, 1); })
-      .catch(()=>{});
-  });
+
+// Global add-to-cart for product cards
+document.addEventListener('click', async (e) => {
+  const btn = e.target.closest('[data-add-cart]');
+  if (!btn || btn.disabled) return;
+  if (btn.dataset.livoraBound === '1') return;
+  // avoid double-fire: mark briefly
+  if (btn._livoraAdding) return;
+  btn._livoraAdding = true;
+  setTimeout(() => { btn._livoraAdding = false; }, 400);
+  const id = btn.getAttribute('data-add-cart');
+  // Try to find product in page context
+  let product = null;
+  if (window.__LIVORA_PRODUCTS__) product = window.__LIVORA_PRODUCTS__.find(p => p.id === id);
+  if (!product) {
+    try {
+      const base = document.body.getAttribute('data-base') || (location.pathname.includes('/pages/') ? '../' : '');
+      const data = await window.LivoraStore.api(base + 'api/products/' + encodeURIComponent(id));
+      product = data.product;
+    } catch (err) {
+      // fallback from products-data
+      const list = window.LEVEECEIA_PRODUCTS || window.PRODUCTS || [];
+      product = list.find(p => p.id === id);
+    }
+  }
+  if (!product) return;
+  // If product has variants, send to product page instead of blind add
+  const hasVariants = (product.sizes && product.sizes.length) || (product.colors && product.colors.length);
+  if (hasVariants) {
+    const base = location.pathname.includes('/pages/') ? '' : 'pages/';
+    window.location.href = `${base}producto.html?id=${encodeURIComponent(product.id)}&select=1`;
+    return;
+  }
+  window.LivoraStore.addItem(product, 1);
 });

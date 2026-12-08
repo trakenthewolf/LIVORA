@@ -26,7 +26,13 @@ const LEVEECEIA_COMPONENTS = {
     `).join('');
 
     return `
-      <div class="announcement-bar" data-i18n="announcement">
+      <div class="promo-banner" id="promoBanner" style="display:none" aria-live="polite">
+        <a class="promo-banner__link" id="promoBannerLink" href="#">
+          <span class="promo-banner__text" id="promoBannerText"></span>
+        </a>
+        <button class="promo-banner__close" id="promoBannerClose" type="button" aria-label="Cerrar">×</button>
+      </div>
+      <div class="announcement-bar" id="announcementBar" data-i18n="announcement">
         Envío gratis en compras superiores a $120.000
       </div>
       <header class="header" id="header">

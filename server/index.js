@@ -81,11 +81,41 @@ function seed() {
   });
 }
 
+function normalizeImages(p) {
+  const arr = Array.isArray(p.images) ? p.images.filter(Boolean) : [];
+  if (p.image && !arr.includes(p.image)) arr.unshift(p.image);
+  const out = arr.filter(Boolean).slice(0, 8);
+  return out.length ? out : (p.image ? [p.image] : []);
+}
+
 function publicProduct(p) {
+  const images = normalizeImages(p);
+  const price = Number(p.price || 0);
+  const oldPrice = p.oldPrice !== null && p.oldPrice !== undefined && p.oldPrice !== '' ? Number(p.oldPrice) : null;
+  const onSale = !!(oldPrice && oldPrice > price);
+  const discountPercent = onSale ? Math.round((1 - (price / oldPrice)) * 100) : 0;
   return {
-    id: p.id, slug: p.slug, name: p.name, category: p.category, line: p.line,
-    price: p.price, oldPrice: p.oldPrice, image: p.image, images: p.images && p.images.length ? p.images : [p.image],
-    description: p.description, badge: p.badge, stock: p.stock, featured: !!p.featured, active: p.active !== false
+    id: p.id,
+    slug: p.slug,
+    name: p.name,
+    category: p.category || '',
+    subcategory: p.subcategory || '',
+    line: p.line || '',
+    price,
+    oldPrice,
+    onSale,
+    discountPercent,
+    image: images[0] || p.image || '',
+    images,
+    description: p.description || '',
+    badge: p.badge || '',
+    stock: Number(p.stock || 0),
+    sku: p.sku || '',
+    featured: !!p.featured,
+    active: p.active !== false,
+    sizes: Array.isArray(p.sizes) ? p.sizes.filter(Boolean) : [],
+    colors: Array.isArray(p.colors) ? p.colors.filter(c => c && c.name).map(c => ({ name: String(c.name), hex: String(c.hex || '') })) : [],
+    tags: Array.isArray(p.tags) ? p.tags.filter(Boolean) : []
   };
 }
 
@@ -150,6 +180,14 @@ const server = http.createServer(async (req, res) => {
         freeShippingMin: s.freeShippingMin, shippingFlat: s.shippingFlat, announcement: s.announcement,
         mpEnabled: !!(s.mercadoPagoAccessToken || MP_ACCESS_TOKEN),
         googleClientId: GOOGLE_CLIENT_ID || '',
+        promoBannerEnabled: !!s.promoBannerEnabled,
+        promoBannerText: s.promoBannerText || '',
+        promoBannerLink: s.promoBannerLink || '',
+        bankAlias: s.bankAlias || '',
+        bankCbu: s.bankCbu || '',
+        bankHolder: s.bankHolder || '',
+        bankName: s.bankName || 'Santander',
+        categories: Array.isArray(s.categories) ? s.categories : [],
         currency: 'ARS'
       });
     }
@@ -275,16 +313,18 @@ const server = http.createServer(async (req, res) => {
     if (method === 'GET' && p === '/api/products') {
       const db = dbm.readDb();
       let items = db.products.filter(pr => pr.active !== false);
-      const { line, category, q, featured, limit } = Object.fromEntries(url.searchParams);
-      if (line) items = items.filter(pr => pr.line === line);
-      if (category) items = items.filter(pr => pr.category.toLowerCase() === category.toLowerCase());
+      const { line, category, subcategory, q, featured, limit, sale } = Object.fromEntries(url.searchParams);
+      if (line) items = items.filter(pr => (pr.line || '') === line);
+      if (category) items = items.filter(pr => (pr.category || '').toLowerCase() === category.toLowerCase());
+      if (subcategory) items = items.filter(pr => (pr.subcategory || '').toLowerCase() === subcategory.toLowerCase());
       if (featured === '1') items = items.filter(pr => pr.featured);
+      if (sale === '1') items = items.filter(pr => pr.oldPrice && Number(pr.oldPrice) > Number(pr.price));
       if (q) {
         const s = q.toLowerCase();
-        items = items.filter(pr => (pr.name||'').toLowerCase().includes(s) || (pr.description||'').toLowerCase().includes(s) || (pr.category||'').toLowerCase().includes(s));
+        items = items.filter(pr => (pr.name||'').toLowerCase().includes(s) || (pr.description||'').toLowerCase().includes(s) || (pr.category||'').toLowerCase().includes(s) || (pr.subcategory||'').toLowerCase().includes(s));
       }
       items.sort((a,b) => (a.sort||0)-(b.sort||0) || (a.createdAt < b.createdAt ? 1 : -1));
-      if (limit) items = items.slice(0, Math.max(1, Number(limit)||24));
+      if (limit) items = items.slice(0, Math.max(1, Number(limit)||200));
       return json(res, 200, { products: items.map(publicProduct) });
     }
 
@@ -308,25 +348,50 @@ const server = http.createServer(async (req, res) => {
         return json(res, 200, { products: items });
       }
 
+      const parseList = (v) => Array.isArray(v) ? v.map(x=>String(x).trim()).filter(Boolean) : String(v||'').split(',').map(x=>x.trim()).filter(Boolean);
+      const parseColors = (v) => {
+        if (Array.isArray(v)) return v.map(c => ({ name: String(c.name||'').trim(), hex: String(c.hex||'').trim() })).filter(c=>c.name);
+        return String(v||'').split(',').map(s=>s.trim()).filter(Boolean).map(token => {
+          // supports "Negro:#111111" or "Negro|#111111"
+          const m = token.split(/[:|]/);
+          if (m.length >= 2) return { name: m[0].trim(), hex: m.slice(1).join(':').trim() };
+          return { name: token, hex: '' };
+        }).filter(c=>c.name);
+      };
+      const parseImages = (v, fallback) => {
+        const arr = Array.isArray(v) ? v : String(v||'').split(/\n|,/);
+        const imgs = arr.map(x=>String(x||'').trim()).filter(Boolean);
+        if (!imgs.length && fallback) imgs.push(String(fallback).trim());
+        return [...new Set(imgs)].slice(0,8);
+      };
+
       if (method === 'POST' && p === '/api/admin/products') {
         const body = await readJson(req);
         const name = String(body.name || '').trim();
         if (!name) return badRequest(res, 'El nombre es obligatorio');
+        const images = parseImages(body.images, body.image);
+        const price = Number(body.price || 0);
+        const oldPrice = body.oldPrice === '' || body.oldPrice === null || body.oldPrice === undefined ? null : Number(body.oldPrice);
         const pr = {
           id: dbm.uid('prd_'),
           slug: dbm.slugify(name),
           name,
           category: String(body.category || 'General').trim(),
+          subcategory: String(body.subcategory || '').trim(),
           line: String(body.line || 'general').trim().toLowerCase(),
-          price: Number(body.price || 0),
-          oldPrice: body.oldPrice ? Number(body.oldPrice) : null,
-          image: String(body.image || 'assets/images/placeholder-conjunto.svg').trim(),
-          images: Array.isArray(body.images) && body.images.length ? body.images : [String(body.image || 'assets/images/placeholder-conjunto.svg').trim()],
+          sku: String(body.sku || '').trim(),
+          price,
+          oldPrice: (oldPrice !== null && !Number.isNaN(oldPrice) && oldPrice > price) ? oldPrice : (oldPrice !== null && !Number.isNaN(oldPrice) && oldPrice > 0 ? oldPrice : null),
+          image: images[0] || String(body.image || '').trim(),
+          images,
           description: String(body.description || '').trim(),
           badge: String(body.badge || '').trim(),
-          stock: Math.max(0, parseInt(body.stock ?? 0, 10) || 0),
+          stock: Math.max(0, parseInt(body.stock || 0, 10) || 0),
           featured: !!body.featured,
           active: body.active !== false,
+          sizes: parseList(body.sizes),
+          colors: parseColors(body.colors),
+          tags: parseList(body.tags),
           createdAt: dbm.now(),
           updatedAt: dbm.now(),
           sort: Number(body.sort || 0)
@@ -345,13 +410,22 @@ const server = http.createServer(async (req, res) => {
             if (!pr) return;
             if (body.name !== undefined) { pr.name = String(body.name).trim(); pr.slug = dbm.slugify(pr.name); }
             if (body.category !== undefined) pr.category = String(body.category).trim();
+            if (body.subcategory !== undefined) pr.subcategory = String(body.subcategory).trim();
             if (body.line !== undefined) pr.line = String(body.line).trim().toLowerCase();
+            if (body.sku !== undefined) pr.sku = String(body.sku).trim();
             if (body.price !== undefined) pr.price = Number(body.price || 0);
-            if (body.oldPrice !== undefined) pr.oldPrice = body.oldPrice ? Number(body.oldPrice) : null;
+            if (body.oldPrice !== undefined) {
+              const op = body.oldPrice === '' || body.oldPrice === null ? null : Number(body.oldPrice);
+              pr.oldPrice = (op && !Number.isNaN(op) && op > Number(pr.price || 0)) ? op : (op && !Number.isNaN(op) ? op : null);
+            }
             if (body.image !== undefined) pr.image = String(body.image).trim();
-            if (body.images !== undefined) pr.images = Array.isArray(body.images) ? body.images : pr.images;
+            if (body.images !== undefined) pr.images = parseImages(body.images, body.image || pr.image);
+            if (pr.images && pr.images.length && !pr.image) pr.image = pr.images[0];
             if (body.description !== undefined) pr.description = String(body.description).trim();
             if (body.badge !== undefined) pr.badge = String(body.badge).trim();
+            if (body.sizes !== undefined) pr.sizes = parseList(body.sizes);
+            if (body.colors !== undefined) pr.colors = parseColors(body.colors);
+            if (body.tags !== undefined) pr.tags = parseList(body.tags);
             if (body.stock !== undefined) pr.stock = Math.max(0, parseInt(body.stock, 10) || 0);
             if (body.featured !== undefined) pr.featured = !!body.featured;
             if (body.active !== undefined) pr.active = !!body.active;
@@ -476,10 +550,14 @@ const server = http.createServer(async (req, res) => {
       for (const it of itemsIn) {
         const pid = String(it.productId || it.id || '');
         const qty = Math.max(1, parseInt(it.quantity || 1, 10) || 1);
+        const size = String(it.size || '').trim();
+        const color = String(it.color || '').trim();
         const pr = db.products.find(x => x.id === pid || x.slug === pid);
         if (!pr || pr.active === false) return badRequest(res, `Producto no disponible (${pid})`);
         if (pr.stock < qty) return badRequest(res, `Sin stock suficiente para ${pr.name}`);
-        orderItems.push({ productId: pr.id, name: pr.name, price: Number(pr.price), quantity: qty, image: pr.image });
+        if (Array.isArray(pr.sizes) && pr.sizes.length && !size) return badRequest(res, `Seleccioná un talle para ${pr.name}`);
+        if (Array.isArray(pr.colors) && pr.colors.length && !color) return badRequest(res, `Seleccioná un color para ${pr.name}`);
+        orderItems.push({ productId: pr.id, name: pr.name, price: Number(pr.price), quantity: qty, image: (pr.images && pr.images[0]) || pr.image, size, color, sku: pr.sku || '' });
       }
       const subtotal = orderItems.reduce((s, it) => s + it.price * it.quantity, 0);
       const shippingCost = calcShipping(subtotal, settings);

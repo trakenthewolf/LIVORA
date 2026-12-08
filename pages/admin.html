@@ -46,16 +46,15 @@
                 <input type="hidden" name="id" id="productId">
                 <div class="form-grid">
                   <label class="form-field form-field--full"><span>Nombre *</span><input class="form-input" name="name" id="pName" required></label>
+
                   <label class="form-field"><span>Categoría *</span>
-                    <select class="form-input" name="category" id="pCategory">
-                      <option value="Lencería">Lencería</option>
-                      <option value="Portacosméticos">Portacosméticos</option>
-                      <option value="Maquillaje">Maquillaje</option>
-                      <option value="Accesorios">Accesorios</option>
-                      <option value="Otro">Otro</option>
-                    </select>
+                    <select class="form-input" name="category" id="pCategory"></select>
                   </label>
-                  <label class="form-field"><span>Línea (filtro)</span>
+                  <label class="form-field"><span>Subcategoría</span>
+                    <select class="form-input" name="subcategory" id="pSubcategory"></select>
+                  </label>
+
+                  <label class="form-field"><span>Línea / filtro tienda</span>
                     <select class="form-input" name="line" id="pLine">
                       <option value="lenceria">lenceria</option>
                       <option value="portacosmeticos">portacosmeticos</option>
@@ -64,13 +63,32 @@
                       <option value="otro">otro</option>
                     </select>
                   </label>
+                  <label class="form-field"><span>SKU / código (opcional)</span><input class="form-input" name="sku" id="pSku" placeholder="Ej: LIV-LEN-001"></label>
+
                   <label class="form-field"><span>Precio (ARS) *</span><input class="form-input" name="price" id="pPrice" type="number" min="0" step="1" required></label>
-                  <label class="form-field"><span>Precio anterior (opcional)</span><input class="form-input" name="oldPrice" id="pOldPrice" type="number" min="0" step="1"></label>
+                  <label class="form-field"><span>Precio anterior (descuento)</span><input class="form-input" name="oldPrice" id="pOldPrice" type="number" min="0" step="1" placeholder="Ej: 52000"></label>
+
                   <label class="form-field"><span>Stock *</span><input class="form-input" name="stock" id="pStock" type="number" min="0" step="1" value="10" required></label>
-                  <label class="form-field"><span>Badge (ej: Nuevo)</span><input class="form-input" name="badge" id="pBadge" placeholder="Nuevo"></label>
-                  <label class="form-field form-field--full"><span>Descripción</span><textarea class="form-input form-textarea" name="description" id="pDescription" rows="3"></textarea></label>
-                  <label class="form-field form-field--full"><span>Imagen (URL o ruta)</span><input class="form-input" name="image" id="pImage" placeholder="assets/images/... o pegar URL"></label>
-                  <label class="form-field form-field--full"><span>Subir imagen</span><input class="form-input" type="file" id="pImageFile" accept="image/*"></label>
+                  <label class="form-field"><span>Badge / etiqueta</span><input class="form-input" name="badge" id="pBadge" placeholder="Nuevo / Sale / -20% / Hot"></label>
+
+                  <label class="form-field form-field--full"><span>Descripción</span><textarea class="form-input form-textarea" name="description" id="pDescription" rows="4"></textarea></label>
+
+                  <label class="form-field form-field--full"><span>Talles (separados por coma)</span><input class="form-input" name="sizes" id="pSizes" placeholder="Ej: 85B, 90B, 95B, M, L, XL o Único"></label>
+                  <label class="form-field form-field--full"><span>Colores (separados por coma). Podés usar formato Nombre:#hex</span><input class="form-input" name="colors" id="pColors" placeholder="Ej: Negro:#111111, Rojo:#8B1E2D, Nude:#D8B7A6"></label>
+
+                  <div class="form-field form-field--full admin-images-block">
+                    <div class="admin-images-block__head">
+                      <span class="admin-label">Fotos del producto (hasta 8)</span>
+                      <label class="btn btn--outline btn--sm admin-upload-btn"><span>Subir fotos</span><input type="file" id="pImageFiles" accept="image/*" multiple style="display:none"></label>
+                    </div>
+                    <div id="pImagesList" class="admin-images-list"></div>
+                    <div class="admin-images-add">
+                      <input class="form-input" id="pImageUrlInput" placeholder="Pegar URL o ruta de imagen y presionar Agregar">
+                      <button type="button" class="btn btn--outline btn--sm" id="pAddImageUrlBtn"><span>Agregar</span></button>
+                    </div>
+                    <p class="admin-help" style="margin-top:.5rem">Tip: la primera foto será la principal. Podés subir varias a la vez.</p>
+                  </div>
+
                   <div class="form-field"><label class="admin-check"><input type="checkbox" id="pActive" checked> <span>Activo (visible en tienda)</span></label></div>
                   <div class="form-field"><label class="admin-check"><input type="checkbox" id="pFeatured"> <span>Destacado</span></label></div>
                 </div>
