@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 800" fill="none">
+  <defs>
+    <linearGradient id="p2bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FAF7F4"/>
+      <stop offset="100%" stop-color="#F0E8E0"/>
+    </linearGradient>
+    <linearGradient id="p2accent" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#E8DCC8"/>
+      <stop offset="100%" stop-color="#D4C4A8"/>
+    </linearGradient>
+  </defs>
+  <rect width="600" height="800" fill="url(#p2bg)"/>
+  <path d="M200 300 Q300 250 400 300 L420 550 Q300 620 180 550Z" fill="url(#p2accent)" opacity="0.8"/>
+  <path d="M220 550 L380 550 L360 680 L240 680Z" fill="url(#p2accent)" opacity="0.6"/>
+  <circle cx="300" cy="400" r="3" fill="#C8A46A" opacity="0.5"/>
+  <text x="300" y="750" text-anchor="middle" font-family="Georgia, serif" font-size="14" fill="#9A8585" letter-spacing="4">BOMBACHA</text>
+</svg>

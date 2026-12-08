@@ -1,0 +1,192 @@
+/**
+ * LEVEECEIA - Main JavaScript
+ */
+document.addEventListener('DOMContentLoaded', () => {
+  const activePage = document.body.dataset.page || '';
+  LEVEECEIA_COMPONENTS.init(activePage);
+
+  initHeader();
+  initMobileMenu();
+  initNewsletter();
+  initLazyLoad();
+  initCatalogLinks();
+
+  if (typeof initScrollAnimations === 'function') initScrollAnimations();
+  if (typeof initDarkMode === 'function') initDarkMode();
+  if (typeof initI18n === 'function') initI18n();
+  if (typeof initProducts === 'function') initProducts();
+  if (typeof initFAQ === 'function') initFAQ();
+
+  window.addEventListener('livora:localechange', () => {
+    if (typeof initProducts === 'function') initProducts();
+    if (document.body.dataset.page === 'nueva-coleccion' && typeof renderCategoryProducts === 'function') {
+      renderCategoryProducts(document.body.dataset.base || '../');
+    }
+  });
+});
+
+function initHeader() {
+  const header = document.getElementById('header');
+  if (!header) return;
+
+  let lastScroll = 0;
+  window.addEventListener('scroll', () => {
+    const currentScroll = window.pageYOffset;
+    if (currentScroll > 50) {
+      header.classList.add('header--scrolled');
+    } else {
+      header.classList.remove('header--scrolled');
+    }
+    lastScroll = currentScroll;
+  }, { passive: true });
+}
+
+function initMobileMenu() {
+  const toggle = document.getElementById('menuToggle');
+  const nav = document.getElementById('mainNav');
+  const mobileCatalog = nav?.querySelector('.header__mobile-catalog');
+
+  if (!toggle || !nav) return;
+
+  if (window.innerWidth <= 768 && mobileCatalog) {
+    mobileCatalog.style.display = 'block';
+  }
+
+  toggle.addEventListener('click', () => {
+    toggle.classList.toggle('header__menu-toggle--open');
+    nav.classList.toggle('header__nav--open');
+    document.body.style.overflow = nav.classList.contains('header__nav--open') ? 'hidden' : '';
+  });
+
+  nav.querySelectorAll('.header__nav-link').forEach(link => {
+    link.addEventListener('click', () => {
+      toggle.classList.remove('header__menu-toggle--open');
+      nav.classList.remove('header__nav--open');
+      document.body.style.overflow = '';
+    });
+  });
+}
+
+function initNewsletter() {
+  const form = document.getElementById('newsletterForm');
+  if (!form) return;
+
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const email = form.querySelector('input[type="email"]');
+    if (email && email.value) {
+      form.closest('.newsletter').classList.add('newsletter--success');
+    }
+  });
+}
+
+function initLazyLoad() {
+  const images = document.querySelectorAll('img[loading="lazy"]');
+  images.forEach(img => {
+    if (img.complete) {
+      img.classList.add('loaded');
+    } else {
+      img.addEventListener('load', () => img.classList.add('loaded'));
+    }
+  });
+}
+
+function initCatalogLinks() {
+  const base = (window.LEVEECEIA_COMPONENTS && LEVEECEIA_COMPONENTS.getBasePath && LEVEECEIA_COMPONENTS.getBasePath()) || (window.location.pathname.includes('/pages/') ? '../' : '');
+  const raw = (typeof LEVEECEIA_CONFIG !== 'undefined' && (LEVEECEIA_CONFIG.mercadoLibreUrl || LEVEECEIA_CONFIG.catalogUrl)) || 'pages/tienda.html';
+  const ml = raw.startsWith('http') ? raw : (base + raw.replace(/^\/+/, ''));
+  document.querySelectorAll('[data-catalog]').forEach(el => {
+    el.href = ml;
+    if (ml.startsWith('http')) { el.target = '_blank'; el.rel = 'noopener'; }
+    else { el.removeAttribute('target'); el.removeAttribute('rel'); }
+  });
+  const wa = document.getElementById('categoryWhatsApp');
+  if (wa && typeof LEVEECEIA_CONFIG !== 'undefined') {
+    wa.href = `https://wa.me/${LEVEECEIA_CONFIG.whatsapp}?text=${encodeURIComponent('Hola! Quiero consultar por los accesorios de LIVORA')}`;
+  }
+  const wa2 = document.getElementById('categoryWhatsApp2');
+  if (wa2 && typeof LEVEECEIA_CONFIG !== 'undefined') {
+    wa2.href = `https://wa.me/${LEVEECEIA_CONFIG.whatsapp}?text=${encodeURIComponent('Hola! Quiero consultar por los nuevos ingresos de LIVORA')}`;
+  }
+  const waHome = document.getElementById('homeWhatsApp');
+  if (waHome && typeof LEVEECEIA_CONFIG !== 'undefined') {
+    waHome.href = `https://wa.me/${LEVEECEIA_CONFIG.whatsapp}?text=${encodeURIComponent('Hola! Quiero hacer una consulta sobre los productos LIVORA')}`;
+  }
+  const waAmb = document.getElementById('ambassadorsWhatsApp');
+  if (waAmb && typeof LEVEECEIA_CONFIG !== 'undefined') {
+    waAmb.href = `https://wa.me/${LEVEECEIA_CONFIG.whatsapp}?text=${encodeURIComponent('Hola! Quiero ser embajadora de LIVORA')}`;
+  }
+}
+
+function initFAQ() {
+  const faqItems = document.querySelectorAll('.faq-item');
+  faqItems.forEach(item => {
+    const question = item.querySelector('.faq-item__question');
+    if (!question) return;
+    question.addEventListener('click', () => {
+      const isOpen = item.classList.contains('faq-item--open');
+      faqItems.forEach(i => i.classList.remove('faq-item--open'));
+      if (!isOpen) item.classList.add('faq-item--open');
+    });
+  });
+}
+
+function renderProductCard(product, basePath = '', options = {}) {
+  const { hidePrices = false } = options;
+  const imagePath = basePath + product.image;
+  const badgeClass = product.badge === 'Oferta' ? 'product-card__badge--sale' : (product.badge === 'Hecho a mano' || product.badge === 'A pedido' || product.badge === 'Pieza única' ? 'product-card__badge--art' : '');
+  const badgeHTML = product.badge
+    ? `<span class="product-card__badge ${badgeClass}">${product.badge}</span>`
+    : '';
+  const quickViewLabel = typeof t === 'function' ? t('quickView') : 'Vista rápida';
+  const catalogLabel = typeof t === 'function' ? t('viewInCatalog') : 'Ver en la tienda →';
+  const consultLabel = typeof t === 'function' ? t('consultWhatsApp') : 'Consultar por WhatsApp →';
+  const oldPriceHTML = !hidePrices && product.oldPrice
+    ? `<span class="product-card__price--old">${formatPrice(product.oldPrice)}</span>`
+    : '';
+  const pricesHTML = hidePrices ? '' : `
+        <div class="product-card__prices">
+          ${oldPriceHTML}
+          <span class="product-card__price">${formatPrice(product.price)}</span>
+        </div>`;
+  const waLink = `https://wa.me/${LEVEECEIA_CONFIG.whatsapp}?text=${encodeURIComponent('Hola! Quiero consultar por: ' + product.name)}`;
+  const base = (window.LEVEECEIA_COMPONENTS && LEVEECEIA_COMPONENTS.getBasePath && LEVEECEIA_COMPONENTS.getBasePath()) || (window.location.pathname.includes('/pages/') ? '../' : '');
+  const mlRaw = (typeof LEVEECEIA_CONFIG !== 'undefined' && (LEVEECEIA_CONFIG.mercadoLibreUrl || LEVEECEIA_CONFIG.catalogUrl)) || 'pages/tienda.html';
+  const mlUrl = mlRaw.startsWith('http') ? mlRaw : (base + mlRaw.replace(/^\/+/, ''));
+  const hasCart = typeof window.LivoraStore !== 'undefined';
+  const ctaHTML = product.consultWhatsApp
+    ? `<a href="${waLink}" class="product-card__catalog-link" target="_blank" rel="noopener">${consultLabel}</a>`
+    : (hasCart
+        ? `<button class="product-card__catalog-link product-card__add-cart" data-add-product="${product.id}" type="button">Agregar al carrito</button>`
+        : `<a href="${mlUrl}" class="product-card__catalog-link" data-catalog ${mlUrl.startsWith('http') ? 'target="_blank" rel="noopener"' : ''}>${catalogLabel}</a>`);
+
+  return `
+    <article class="product-card reveal" data-product-id="${product.id}" data-line="${product.line || ''}">
+      <div class="product-card__media">
+        ${badgeHTML}
+        <img class="product-card__image" src="${imagePath}" alt="${product.name}" loading="lazy">
+        <div class="product-card__overlay">
+          <button class="product-card__quick-view" data-quick-view="${product.id}">${quickViewLabel}</button>
+        </div>
+      </div>
+      <div class="product-card__info">
+        <p class="product-card__category">${product.category}</p>
+        <h3 class="product-card__name">${product.name}</h3>
+        ${pricesHTML}
+        ${ctaHTML}
+      </div>
+    </article>
+  `;
+}
+
+function renderProductGrid(containerId, products, basePath = '', options = {}) {
+  const container = document.getElementById(containerId);
+  if (!container) return;
+  if (!products || products.length === 0) {
+    const emptyMsg = typeof t === 'function' ? t('noProducts') : 'No hay productos en esta categoría por el momento.';
+    container.innerHTML = `<p class="products__empty">${emptyMsg}</p>`;
+    return;
+  }
+  container.innerHTML = products.map(p => renderProductCard(p, basePath, options)).join('');
+  if (typeof initScrollAnimations === 'function') initScrollAnimations();
+}

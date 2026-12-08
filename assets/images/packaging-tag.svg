@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" fill="none">
+  <rect width="400" height="400" fill="#EDE6DE"/>
+  <rect x="120" y="80" width="160" height="240" rx="4" fill="#F7F2ED" stroke="#C8A46A" stroke-width="1"/>
+  <circle cx="200" cy="70" r="8" fill="none" stroke="#C8A46A" stroke-width="1"/>
+  <line x1="200" y1="78" x2="200" y2="80" stroke="#C8A46A" stroke-width="1"/>
+  <text x="200" y="200" text-anchor="middle" font-family="Georgia, serif" font-size="10" fill="#5B1824" letter-spacing="2" opacity="0.6">LIVORA</text>
+  <text x="200" y="370" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#9A8585" letter-spacing="2">TAG</text>
+</svg>

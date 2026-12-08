@@ -1,0 +1,110 @@
+/* Nueva Colección — carrusel automático fluido */
+.collection-carousel {
+  overflow: hidden;
+  margin: 0 calc(-1 * var(--space-md));
+  padding: 0 var(--space-md);
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 4%,
+    #000 96%,
+    transparent
+  );
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 4%,
+    #000 96%,
+    transparent
+  );
+}
+
+.collection-carousel__track {
+  display: flex;
+  gap: var(--space-md);
+  width: max-content;
+  animation: collection-carousel-scroll 40s linear infinite;
+}
+
+.collection-carousel:hover .collection-carousel__track {
+  animation-play-state: paused;
+}
+
+.collection-carousel__slide {
+  flex: 0 0 clamp(200px, 22vw, 300px);
+  width: clamp(200px, 22vw, 300px);
+  aspect-ratio: 3 / 4;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  position: relative;
+}
+
+.collection-carousel__slide img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center top;
+  transition: transform 8s ease;
+}
+
+.collection-carousel__slide:hover img {
+  transform: scale(1.04);
+}
+
+.collection-carousel__slide--label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(
+    145deg,
+    var(--color-burgundy-dark, #3D0F18) 0%,
+    var(--color-burgundy, #5B1824) 45%,
+    #7a2438 100%
+  );
+}
+
+.collection-carousel__label-text {
+  font-family: var(--font-display);
+  font-size: clamp(1.25rem, 2.5vw, 1.75rem);
+  font-weight: 400;
+  letter-spacing: 0.35em;
+  text-transform: uppercase;
+  color: var(--color-gold, #C8A46A);
+  text-align: center;
+  padding: var(--space-md);
+  line-height: 1.6;
+}
+
+@keyframes collection-carousel-scroll {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(calc(-50% - var(--space-md) / 2));
+  }
+}
+
+@media (max-width: 768px) {
+  .collection-carousel__slide {
+    flex: 0 0 clamp(160px, 42vw, 220px);
+    width: clamp(160px, 42vw, 220px);
+  }
+
+  .collection-carousel__track {
+    animation-duration: 28s;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .collection-carousel__track {
+    animation: none;
+    flex-wrap: wrap;
+    width: 100%;
+    justify-content: center;
+  }
+
+  .collection-carousel {
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+}

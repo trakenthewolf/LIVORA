@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="es-AR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Tu cuenta LIVORA. Iniciá sesión, registrate y mirá tus pedidos.">
+  <title>Mi cuenta — LIVORA</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;1,300;1,400&family=Inter:wght@300;400;500;600&family=Playfair+Display:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../css/style.css">
+</head>
+<body data-page="cuenta" data-base="../">
+  <div id="site-header"></div>
+  <main>
+    <div class="page-hero">
+      <p class="page-hero__eyebrow">LIVORA</p>
+      <h1 class="page-hero__title">Mi cuenta</h1>
+      <p class="page-hero__subtitle">Iniciá sesión para ver tus pedidos y comprar más rápido.</p>
+    </div>
+
+    <section class="page-content">
+      <div class="container">
+        <!-- Auth (logged out) -->
+        <div class="account-auth" id="accountAuth">
+          <div class="account-auth__card">
+            <div class="account-auth__tabs">
+              <button class="account-auth__tab is-active" data-auth-tab="login">Iniciar sesión</button>
+              <button class="account-auth__tab" data-auth-tab="register">Crear cuenta</button>
+            </div>
+
+            <form id="loginForm" class="account-form">
+              <label class="form-field"><span>Email</span><input type="email" name="email" required class="form-input"></label>
+              <label class="form-field"><span>Contraseña</span><input type="password" name="password" required class="form-input" minlength="6"></label>
+              <p class="form-error" id="loginError" style="display:none"></p>
+              <button type="submit" class="btn btn--primary" style="width:100%"><span>Iniciar sesión</span></button>
+            </form>
+
+            <div class="account-auth__divider"><span>o</span></div>
+            <div id="googleSignInWrap" class="google-signin-wrap">
+              <div id="googleSignInBtn"></div>
+              <p class="google-signin-note" id="googleSignInNote">Para activar el inicio de sesión con Google, configurá tu <code>GOOGLE_CLIENT_ID</code> en el servidor.</p>
+            </div>
+
+            <form id="registerForm" class="account-form" style="display:none">
+              <label class="form-field"><span>Nombre y apellido</span><input type="text" name="name" required class="form-input"></label>
+              <label class="form-field"><span>Email</span><input type="email" name="email" required class="form-input"></label>
+              <label class="form-field"><span>Teléfono (opcional)</span><input type="tel" name="phone" class="form-input"></label>
+              <label class="form-field"><span>Contraseña</span><input type="password" name="password" required class="form-input" minlength="6" placeholder="Mínimo 6 caracteres"></label>
+              <p class="form-error" id="registerError" style="display:none"></p>
+              <button type="submit" class="btn btn--primary" style="width:100%"><span>Crear cuenta</span></button>
+            </form>
+          </div>
+        </div>
+
+        <!-- Account (logged in) -->
+        <div class="account-panel" id="accountPanel" style="display:none">
+          <div class="account-panel__header">
+            <div>
+              <p class="account-panel__eyebrow">Hola</p>
+              <h2 class="account-panel__name" id="accountName">—</h2>
+              <p class="account-panel__email" id="accountEmail"></p>
+            </div>
+            <div class="account-panel__actions">
+              <a href="admin.html" class="btn btn--outline" id="adminLink" style="display:none"><span>Panel admin</span></a>
+              <button class="btn btn--outline" id="logoutBtn" type="button"><span>Cerrar sesión</span></button>
+            </div>
+          </div>
+
+          <div class="account-orders">
+            <h3 class="account-section__title">Mis pedidos</h3>
+            <div id="myOrders"><p class="products__empty">Cargando pedidos...</p></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+  <div id="site-footer"></div>
+  <script src="../js/page-transitions.js"></script>
+  <script src="../js/config.js"></script>
+  <script src="../js/i18n.js"></script>
+  <script src="../js/components.js"></script>
+  <script src="../js/animations.js"></script>
+  <script src="../js/dark-mode.js"></script>
+  <script src="../js/cart.js"></script>
+  <script src="../js/main.js"></script>
+  <script src="../js/account-page.js"></script>
+</body>
+</html>

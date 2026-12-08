@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" fill="none">
+  <rect width="400" height="400" fill="#431019"/>
+  <rect x="60" y="80" width="280" height="240" rx="4" fill="#5B1824" stroke="#C8A46A" stroke-width="1" opacity="0.8"/>
+  <line x1="60" y1="200" x2="340" y2="200" stroke="#C8A46A" stroke-width="0.5" opacity="0.3"/>
+  <text x="200" y="170" text-anchor="middle" font-family="Georgia, serif" font-size="14" fill="#C8A46A" letter-spacing="4">LIVORA</text>
+  <text x="200" y="370" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#C8A46A" letter-spacing="2" opacity="0.6">CAJA PREMIUM</text>
+</svg>

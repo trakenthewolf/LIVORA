@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="es-AR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Ofertas exclusivas LIVORA. Descuentos en lencería premium.">
+  <title>Ofertas — LIVORA</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;1,300;1,400&family=Inter:wght@300;400;500;600&family=Playfair+Display:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../css/style.css">
+</head>
+<body data-page="ofertas" data-base="../">
+  <div id="site-header"></div>
+  <main>
+    <div class="page-hero">
+      <h1 class="page-hero__title">Ofertas</h1>
+      <p class="page-hero__subtitle">Lujo accesible, por tiempo limitado</p>
+    </div>
+
+    <section class="info-banners" aria-label="Medios de pago y envíos">
+      <div class="container">
+        <div class="info-banners__grid stagger-children">
+          <div class="info-banners__card">
+            <div class="info-banners__icon">
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 8.25h19.5M2.25 9h19.5m-16.5 5.25h6m-6 2.25h3m-3.75 3h15a2.25 2.25 0 002.25-2.25V6.75A2.25 2.25 0 0019.5 4.5h-15a2.25 2.25 0 00-2.25 2.25v10.5A2.25 2.25 0 004.5 19.5z"/>
+              </svg>
+            </div>
+            <h2 class="info-banners__title">Medios de pago</h2>
+            <p class="info-banners__desc">Pagá con todas las tarjetas en hasta 3 cuotas sin interés.</p>
+            <div class="info-banners__tags">
+              <span class="info-banners__tag">Visa</span>
+              <span class="info-banners__tag">Mastercard</span>
+              <span class="info-banners__tag">American Express</span>
+              <span class="info-banners__tag">Mercado Pago</span>
+              <span class="info-banners__tag">Transferencia</span>
+            </div>
+          </div>
+          <div class="info-banners__card">
+            <div class="info-banners__icon">
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M8.25 18.75a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m3 0h6m-9 0H3.375a1.125 1.125 0 01-1.125-1.125V14.25m17.25 4.5a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m3 0h1.125c.621 0 1.129-.504 1.09-1.124a17.902 17.902 0 00-3.213-9.193 2.056 2.056 0 00-1.58-.86H14.25M16.5 18.75h-2.25m0-11.177v-.958c0-.568-.422-1.048-.987-1.106a48.554 48.554 0 00-10.026 0 1.106 1.106 0 00-.987 1.106v7.635m12-6.677v6.677m0 4.5v-4.5m0 0h-12"/>
+              </svg>
+            </div>
+            <h2 class="info-banners__title">Envíos disponibles</h2>
+            <p class="info-banners__desc">Llegamos a todo el país. Envío gratis en compras superiores a $120.000.</p>
+            <div class="info-banners__tags">
+              <span class="info-banners__tag info-banners__tag--accent">Correo Argentino</span>
+              <span class="info-banners__tag">Andreani</span>
+              <span class="info-banners__tag">OCA</span>
+              <span class="info-banners__tag">Retiro en local</span>
+            </div>
+          </div>
+          <div class="info-banners__card">
+            <div class="info-banners__icon">
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+              </svg>
+            </div>
+            <h2 class="info-banners__title">Compra segura</h2>
+            <p class="info-banners__desc">Protegemos tus datos y tu compra en cada paso del proceso.</p>
+            <div class="info-banners__tags">
+              <span class="info-banners__tag">SSL</span>
+              <span class="info-banners__tag">Mercado Pago</span>
+              <span class="info-banners__tag info-banners__tag--accent">30 días cambios</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="page-content">
+      <div class="container">
+        <div class="products__grid" id="categoryProductsGrid"></div>
+        <div style="text-align:center;margin-top:3rem">
+          <a href="#" class="btn btn--primary" data-catalog><span>Ver ofertas en catálogo</span></a>
+        </div>
+      </div>
+    </section>
+  </main>
+  <div id="site-footer"></div>
+  <script src="../js/page-transitions.js"></script>
+  <script src="../js/config.js"></script>
+  <script src="../js/products-data.js"></script>
+  <script src="../js/i18n.js"></script>
+  <script src="../js/components.js"></script>
+  <script src="../js/animations.js"></script>
+  <script src="../js/dark-mode.js"></script>
+  <script src="../js/products.js"></script>
+  <script src="../js/cart.js"></script>
+  <script src="../js/main.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      const basePath = '../';
+      const offers = LEVEECEIA_PRODUCTS.filter(p => p.oldPrice || p.badge === 'Oferta');
+      renderProductGrid('categoryProductsGrid', offers, basePath);
+    });
+  </script>
+</body>
+</html>

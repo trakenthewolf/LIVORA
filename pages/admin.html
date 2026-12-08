@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="es-AR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Panel de administración LIVORA">
+  <title>Admin — LIVORA</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;1,300;1,400&family=Inter:wght@300;400;500;600&family=Playfair+Display:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../css/style.css">
+</head>
+<body data-page="admin" data-base="../">
+  <div id="site-header"></div>
+  <main>
+    <div class="page-hero">
+      <p class="page-hero__eyebrow">LIVORA</p>
+      <h1 class="page-hero__title">Panel de administración</h1>
+      <p class="page-hero__subtitle">Cargá productos, gestioná pedidos y configurá tu tienda.</p>
+    </div>
+
+    <section class="page-content">
+      <div class="container">
+        <div id="adminGate" class="admin-gate">
+          <p class="products__empty">Verificando acceso...</p>
+        </div>
+
+        <div id="adminApp" style="display:none">
+          <div class="admin-stats" id="adminStats"></div>
+
+          <div class="admin-tabs">
+            <button class="admin-tab is-active" data-admin-tab="products">Productos</button>
+            <button class="admin-tab" data-admin-tab="orders">Pedidos</button>
+            <button class="admin-tab" data-admin-tab="settings">Configuración</button>
+          </div>
+
+          <!-- PRODUCTS -->
+          <div class="admin-panel" id="adminTab-products">
+            <div class="admin-panel__head">
+              <h2 class="admin-section__title">Productos</h2>
+              <button class="btn btn--primary" id="newProductBtn" type="button"><span>+ Nuevo producto</span></button>
+            </div>
+
+            <div class="admin-form-wrap" id="productFormWrap" style="display:none">
+              <form id="productForm" class="admin-form">
+                <input type="hidden" name="id" id="productId">
+                <div class="form-grid">
+                  <label class="form-field form-field--full"><span>Nombre *</span><input class="form-input" name="name" id="pName" required></label>
+                  <label class="form-field"><span>Categoría *</span>
+                    <select class="form-input" name="category" id="pCategory">
+                      <option value="Lencería">Lencería</option>
+                      <option value="Portacosméticos">Portacosméticos</option>
+                      <option value="Maquillaje">Maquillaje</option>
+                      <option value="Accesorios">Accesorios</option>
+                      <option value="Otro">Otro</option>
+                    </select>
+                  </label>
+                  <label class="form-field"><span>Línea (filtro)</span>
+                    <select class="form-input" name="line" id="pLine">
+                      <option value="lenceria">lenceria</option>
+                      <option value="portacosmeticos">portacosmeticos</option>
+                      <option value="maquillaje">maquillaje</option>
+                      <option value="accesorios">accesorios</option>
+                      <option value="otro">otro</option>
+                    </select>
+                  </label>
+                  <label class="form-field"><span>Precio (ARS) *</span><input class="form-input" name="price" id="pPrice" type="number" min="0" step="1" required></label>
+                  <label class="form-field"><span>Precio anterior (opcional)</span><input class="form-input" name="oldPrice" id="pOldPrice" type="number" min="0" step="1"></label>
+                  <label class="form-field"><span>Stock *</span><input class="form-input" name="stock" id="pStock" type="number" min="0" step="1" value="10" required></label>
+                  <label class="form-field"><span>Badge (ej: Nuevo)</span><input class="form-input" name="badge" id="pBadge" placeholder="Nuevo"></label>
+                  <label class="form-field form-field--full"><span>Descripción</span><textarea class="form-input form-textarea" name="description" id="pDescription" rows="3"></textarea></label>
+                  <label class="form-field form-field--full"><span>Imagen (URL o ruta)</span><input class="form-input" name="image" id="pImage" placeholder="assets/images/... o pegar URL"></label>
+                  <label class="form-field form-field--full"><span>Subir imagen</span><input class="form-input" type="file" id="pImageFile" accept="image/*"></label>
+                  <div class="form-field"><label class="admin-check"><input type="checkbox" id="pActive" checked> <span>Activo (visible en tienda)</span></label></div>
+                  <div class="form-field"><label class="admin-check"><input type="checkbox" id="pFeatured"> <span>Destacado</span></label></div>
+                </div>
+                <div class="admin-form__preview" id="pPreviewWrap" style="display:none"><img id="pPreview" alt="Vista previa"></div>
+                <p class="form-error" id="productFormError" style="display:none"></p>
+                <div class="admin-form__actions">
+                  <button type="submit" class="btn btn--primary"><span>Guardar producto</span></button>
+                  <button type="button" class="btn btn--outline" id="cancelProductBtn"><span>Cancelar</span></button>
+                </div>
+              </form>
+            </div>
+
+            <div class="admin-table-wrap">
+              <table class="admin-table">
+                <thead><tr><th>Producto</th><th>Categoría</th><th>Precio</th><th>Stock</th><th>Estado</th><th>Acciones</th></tr></thead>
+                <tbody id="productsTableBody"><tr><td colspan="6">Cargando...</td></tr></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- ORDERS -->
+          <div class="admin-panel" id="adminTab-orders" style="display:none">
+            <div class="admin-panel__head">
+              <h2 class="admin-section__title">Pedidos</h2>
+            </div>
+            <div id="ordersList"><p class="products__empty">Cargando pedidos...</p></div>
+          </div>
+
+          <!-- SETTINGS -->
+          <div class="admin-panel" id="adminTab-settings" style="display:none">
+            <div class="admin-panel__head">
+              <h2 class="admin-section__title">Configuración de tienda</h2>
+            </div>
+            <form id="settingsForm" class="admin-form admin-form--narrow">
+              <div class="form-grid">
+                <label class="form-field"><span>WhatsApp (número, ej 549261...)</span><input class="form-input" name="whatsapp" id="sWhatsapp"></label>
+                <label class="form-field"><span>Email</span><input class="form-input" name="email" id="sEmail"></label>
+                <label class="form-field"><span>Instagram URL</span><input class="form-input" name="instagram" id="sInstagram"></label>
+                <label class="form-field"><span>TikTok URL</span><input class="form-input" name="tiktok" id="sTiktok"></label>
+                <label class="form-field"><span>Facebook URL</span><input class="form-input" name="facebook" id="sFacebook"></label>
+                <label class="form-field"><span>Dirección / Ciudad</span><input class="form-input" name="address" id="sAddress"></label>
+                <label class="form-field"><span>Envío gratis desde ($)</span><input class="form-input" name="freeShippingMin" id="sFreeShippingMin" type="number" min="0"></label>
+                <label class="form-field"><span>Costo de envío fijo ($)</span><input class="form-input" name="shippingFlat" id="sShippingFlat" type="number" min="0"></label>
+                <label class="form-field form-field--full"><span>Texto barra anuncio</span><input class="form-input" name="announcement" id="sAnnouncement"></label>
+                <label class="form-field form-field--full"><span>Mercado Pago Access Token (para cobrar con tarjeta)</span><input class="form-input" name="mercadoPagoAccessToken" id="sMpToken" placeholder="APP_USR-..." autocomplete="off"></label>
+              </div>
+              <p class="admin-help">Si configurás el Access Token de Mercado Pago, el checkout redirige automáticamente al pago seguro (tarjetas/cuotas). Si lo dejás vacío, los pedidos se registran y se coordinan por WhatsApp (modo manual).</p>
+              <p class="form-error" id="settingsError" style="display:none"></p>
+              <p class="form-success" id="settingsSuccess" style="display:none">Configuración guardada.</p>
+              <div class="admin-form__actions">
+                <button type="submit" class="btn btn--primary"><span>Guardar configuración</span></button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+  <div id="site-footer"></div>
+  <script src="../js/page-transitions.js"></script>
+  <script src="../js/config.js"></script>
+  <script src="../js/i18n.js"></script>
+  <script src="../js/components.js"></script>
+  <script src="../js/animations.js"></script>
+  <script src="../js/dark-mode.js"></script>
+  <script src="../js/cart.js"></script>
+  <script src="../js/main.js"></script>
+  <script src="../js/admin-page.js"></script>
+</body>
+</html>

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1000" fill="none">
+  <defs>
+    <linearGradient id="cat1" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#5B1824"/>
+      <stop offset="100%" stop-color="#431019"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="1000" fill="url(#cat1)"/>
+  <ellipse cx="400" cy="400" rx="150" ry="100" fill="#F7F2ED" opacity="0.15"/>
+  <path d="M250 400 Q400 300 550 400 L550 650 Q400 750 250 650Z" fill="#F7F2ED" opacity="0.1"/>
+</svg>

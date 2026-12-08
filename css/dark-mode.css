@@ -1,0 +1,142 @@
+[data-theme="dark"] {
+  --color-bg: #1A1414;
+  --color-bg-alt: #241C1C;
+  --color-cream: #2A2222;
+  --color-text: #F0E8E4;
+  --color-text-light: #B8A8A8;
+  --color-text-muted: #8A7878;
+  --color-border: rgba(240, 232, 228, 0.12);
+  --color-border-light: rgba(240, 232, 228, 0.06);
+  --shadow-soft: 0 4px 24px rgba(0, 0, 0, 0.3);
+  --shadow-medium: 0 8px 40px rgba(0, 0, 0, 0.4);
+  --shadow-hover: 0 16px 48px rgba(0, 0, 0, 0.5);
+}
+
+[data-theme="dark"] .header--scrolled {
+  background-color: rgba(26, 20, 20, 0.97);
+}
+
+[data-theme="dark"] .search-overlay {
+  background: rgba(26, 20, 20, 0.98);
+}
+
+[data-theme="dark"] .product-card__action-btn {
+  background: var(--color-bg-alt);
+  color: var(--color-text);
+}
+
+[data-theme="dark"] .quick-view-modal__content {
+  background: var(--color-bg-alt);
+}
+
+[data-theme="dark"] .quick-view-modal__close {
+  background: var(--color-bg);
+}
+
+[data-theme="dark"] .footer {
+  background-color: #0F0C0C;
+}
+
+[data-theme="dark"] .benefits {
+  background-color: var(--color-bg-alt);
+}
+
+[data-theme="dark"] .packaging {
+  background-color: var(--color-bg-alt);
+}
+
+[data-theme="dark"] ::selection {
+  background-color: var(--color-gold);
+  color: var(--color-text);
+}
+
+/* Fix nuevos ingresos / home sections (hardcoded light backgrounds) */
+[data-theme="dark"] .arrivals-intro,
+[data-theme="dark"] .arrivals-cta,
+[data-theme="dark"] .shop-cta {
+  background: var(--color-bg);
+}
+
+[data-theme="dark"] .arrival-banner {
+  background: var(--color-bg);
+}
+[data-theme="dark"] .arrival-banner--reverse {
+  background: var(--color-bg-alt);
+}
+
+[data-theme="dark"] .arrival-banner__title,
+[data-theme="dark"] .arrivals-intro__title,
+[data-theme="dark"] .arrivals-cta__title,
+[data-theme="dark"] .shop-cta__title {
+  color: #F0E8E4;
+}
+
+[data-theme="dark"] .arrival-banner__lead {
+  color: #D8C8C2;
+}
+
+[data-theme="dark"] .arrival-banner__text,
+[data-theme="dark"] .arrivals-intro__text,
+[data-theme="dark"] .arrivals-cta__text,
+[data-theme="dark"] .shop-cta__text,
+[data-theme="dark"] .shop-cta__step-desc {
+  color: #CFC2BC;
+}
+
+[data-theme="dark"] .arrival-banner__list li {
+  color: #E8DEDA;
+}
+
+[data-theme="dark"] .arrival-banner__eyebrow,
+[data-theme="dark"] .arrivals-intro__label,
+[data-theme="dark"] .arrivals-cta__eyebrow,
+[data-theme="dark"] .shop-cta__eyebrow,
+[data-theme="dark"] .arrivals-home__eyebrow {
+  color: #D4B88A;
+}
+[data-theme="dark"] .arrival-banner__eyebrow::before,
+[data-theme="dark"] .arrivals-intro__label::before,
+[data-theme="dark"] .arrivals-intro__label::after,
+[data-theme="dark"] .shop-cta__eyebrow::before,
+[data-theme="dark"] .arrivals-home__eyebrow::before {
+  background: #D4B88A;
+}
+
+[data-theme="dark"] .shop-cta__step {
+  border-bottom-color: rgba(240,232,228,0.12);
+}
+[data-theme="dark"] .shop-cta__step-title {
+  color: #F0E8E4;
+}
+[data-theme="dark"] .shop-cta__step-num {
+  color: #D4B88A;
+}
+[data-theme="dark"] .shop-cta__link {
+  color: #F0E8E4;
+  border-bottom-color: rgba(240,232,228,0.35);
+}
+[data-theme="dark"] .shop-cta__link:hover {
+  color: #D4B88A;
+  border-color: #D4B88A;
+}
+[data-theme="dark"] .shop-cta__media-note {
+  background: rgba(36, 28, 28, 0.92);
+}
+[data-theme="dark"] .shop-cta__media-note span {
+  color: #F0E8E4;
+}
+
+[data-theme="dark"] .arrivals-alert {
+  background: linear-gradient(90deg, #3D1018 0%, #5B1824 50%, #3D1018 100%);
+}
+
+[data-theme="dark"] .page-hero {
+  background: var(--color-bg-alt);
+}
+[data-theme="dark"] .page-hero__title {
+  color: #F0E8E4;
+}
+[data-theme="dark"] .page-hero__subtitle,
+[data-theme="dark"] .page-hero__breadcrumb {
+  color: #CFC2BC;
+}

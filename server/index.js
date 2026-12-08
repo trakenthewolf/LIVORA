@@ -1,0 +1,646 @@
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+const { PORT, HOST, BASE_URL, UPLOADS_DIR, ADMIN_EMAIL, ADMIN_PASSWORD, MP_ACCESS_TOKEN, GOOGLE_CLIENT_ID } = require('./config');
+const dbm = require('./db');
+const auth = require('./auth');
+const { json, badRequest, notFound, readJson, readBody, parseUrl, match, serveFile, parseMultipart, safeFilename, slugify } = require('./utils');
+
+const ROOT = path.join(__dirname, '..');
+
+function setSessionCookie(res, token) {
+  const secure = BASE_URL.startsWith('https://') ? '; Secure' : '';
+  res.setHeader('Set-Cookie', `livora_session=${encodeURIComponent(token)}; HttpOnly; Path=/; Max-Age=${60*60*24*30}; SameSite=Lax${secure}`);
+}
+function clearSessionCookie(res) {
+  res.setHeader('Set-Cookie', `livora_session=; HttpOnly; Path=/; Max-Age=0; SameSite=Lax`);
+}
+
+function seed() {
+  dbm.update(db => {
+    // admin user
+    if (!db.users.find(u => u.email === ADMIN_EMAIL.toLowerCase())) {
+      db.users.push({
+        id: dbm.uid('usr_'),
+        name: 'Admin LIVORA',
+        email: ADMIN_EMAIL.toLowerCase(),
+        passwordHash: auth.hashPassword(ADMIN_PASSWORD),
+        role: 'admin',
+        phone: '',
+        createdAt: dbm.now()
+      });
+      console.log(`[seed] Admin creado: ${ADMIN_EMAIL} / ${ADMIN_PASSWORD}`);
+    }
+    if (!db.products.length) {
+      const seedProducts = [
+        { name:'Conjunto Aurora', category:'Lencería', line:'lenceria', price:42900, oldPrice:52000, image:'assets/images/product-3.jpg', description:'Conjunto completo en encaje y satén. La pieza perfecta para sentirte única.', badge:'Nuevo', stock:10, featured:true },
+        { name:'Conjunto Midnight', category:'Lencería', line:'lenceria', price:45900, oldPrice:null, image:'assets/images/product-7.svg', description:'Conjunto en tonos bordo oscuro con detalles dorados. Edición limitada.', badge:'Nuevo', stock:8, featured:true },
+        { name:'Conjunto Encaje Burgundy', category:'Lencería', line:'lenceria', price:44900, oldPrice:null, image:'assets/images/product-1.jpg', description:'Conjunto de encaje francés con tirantes ajustables y acabado premium.', badge:'Nuevo', stock:12, featured:true },
+        { name:'Body Elegance', category:'Lencería', line:'lenceria', price:35900, oldPrice:null, image:'assets/images/product-4.jpg', description:'Body de encaje con escote profundo. Diseño sofisticado y sensual.', badge:'Nuevo', stock:10, featured:false },
+        { name:'Portacosmético Riviera', category:'Portacosméticos', line:'portacosmeticos', price:18900, oldPrice:null, image:'assets/images/placeholder-portacosmetico.svg', description:'Neceser amplio con interior forrado y cierre premium. Ideal para tu rutina diaria.', badge:'Nuevo', stock:15, featured:true },
+        { name:'Organizador de Viaje Bloom', category:'Portacosméticos', line:'portacosmeticos', price:22900, oldPrice:null, image:'assets/images/placeholder-portacosmetico.svg', description:'Organizador compacto con compartimentos para maquillaje y skincare. Perfecto para viajar.', badge:'Nuevo', stock:10, featured:false },
+        { name:'Estuche Essential', category:'Portacosméticos', line:'portacosmeticos', price:14900, oldPrice:null, image:'assets/images/placeholder-portacosmetico.svg', description:'Estuche pequeño para llevar tus imprescindibles en la cartera con estilo LIVORA.', badge:'Nuevo', stock:20, featured:false },
+        { name:'Gloss Nude Rose', category:'Maquillaje', line:'maquillaje', price:9900, oldPrice:null, image:'assets/images/placeholder-maquillaje.svg', description:'Gloss de brillo suave con tono nude rosado. Hidratación y acabado luminoso.', badge:'Nuevo', stock:25, featured:false },
+        { name:'Labial Velvet Burgundy', category:'Maquillaje', line:'maquillaje', price:12900, oldPrice:null, image:'assets/images/placeholder-maquillaje.svg', description:'Labial cremoso de acabado aterciopelado en tono burgundy, el sello LIVORA.', badge:'Nuevo', stock:20, featured:true },
+        { name:'Set Glow Essentials', category:'Maquillaje', line:'maquillaje', price:24900, oldPrice:null, image:'assets/images/placeholder-maquillaje.svg', description:'Set de maquillaje con esenciales para un look natural y radiante todos los días.', badge:'Nuevo', stock:12, featured:false },
+        { name:'Billetera LIVORA', category:'Accesorios', line:'accesorios', price:19900, oldPrice:null, image:'assets/images/placeholder-accesorios.svg', description:'Billetera práctica y elegante para acompañarte todos los días, con el estilo LIVORA.', badge:'Nuevo', stock:15, featured:false },
+        { name:'Cartera Mini Essential', category:'Accesorios', line:'accesorios', price:34900, oldPrice:null, image:'assets/images/placeholder-accesorios.svg', description:'Cartera compacta ideal para tus salidas. Diseño delicado y funcional.', badge:'Nuevo', stock:8, featured:false },
+      ];
+      db.products = seedProducts.map((p, i) => ({
+        id: dbm.uid('prd_'),
+        slug: dbm.slugify(p.name),
+        name: p.name,
+        category: p.category,
+        line: p.line,
+        price: p.price,
+        oldPrice: p.oldPrice,
+        image: p.image,
+        images: [p.image],
+        description: p.description,
+        badge: p.badge,
+        stock: p.stock,
+        featured: !!p.featured,
+        active: true,
+        createdAt: dbm.now(),
+        updatedAt: dbm.now(),
+        sort: i
+      }));
+      console.log(`[seed] ${db.products.length} productos cargados.`);
+    }
+  });
+}
+
+function publicProduct(p) {
+  return {
+    id: p.id, slug: p.slug, name: p.name, category: p.category, line: p.line,
+    price: p.price, oldPrice: p.oldPrice, image: p.image, images: p.images && p.images.length ? p.images : [p.image],
+    description: p.description, badge: p.badge, stock: p.stock, featured: !!p.featured, active: p.active !== false
+  };
+}
+
+function calcShipping(subtotal, settings) {
+  if (subtotal <= 0) return 0;
+  if (settings.freeShippingMin && subtotal >= settings.freeShippingMin) return 0;
+  return Number(settings.shippingFlat || 0);
+}
+
+async function createMercadoPagoPreference(order, settings, reqUrl) {
+  const token = settings.mercadoPagoAccessToken || MP_ACCESS_TOKEN;
+  if (!token) return null;
+  const base = BASE_URL;
+  const body = {
+    external_reference: order.id,
+    items: order.items.map(it => ({
+      id: it.productId,
+      title: it.name,
+      quantity: it.quantity,
+      unit_price: Number(it.price),
+      currency_id: 'ARS'
+    })),
+    payer: { name: order.customer.name, email: order.customer.email },
+    back_urls: {
+      success: `${base}/pages/checkout.html?status=success&order=${order.id}`,
+      pending: `${base}/pages/checkout.html?status=pending&order=${order.id}`,
+      failure: `${base}/pages/checkout.html?status=failure&order=${order.id}`
+    },
+    auto_return: 'approved',
+    notification_url: `${base}/api/payments/webhook`,
+    statement_descriptor: 'LIVORA'
+  };
+  if (order.shippingCost > 0) {
+    body.items.push({ id: 'shipping', title: 'Envío', quantity: 1, unit_price: Number(order.shippingCost), currency_id: 'ARS' });
+  }
+  const resp = await fetch('https://api.mercadopago.com/checkout/preferences', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+    body: JSON.stringify(body)
+  });
+  const data = await resp.json();
+  if (!resp.ok) {
+    console.error('[MP] error', data);
+    throw new Error(data.message || 'No se pudo crear el pago con Mercado Pago');
+  }
+  return { id: data.id, init_point: data.init_point, sandbox_init_point: data.sandbox_init_point };
+}
+
+const server = http.createServer(async (req, res) => {
+  try {
+    const url = parseUrl(req);
+    const method = req.method.toUpperCase();
+    const p = url.pathname;
+
+    // ---------- PUBLIC CONFIG ----------
+    if (method === 'GET' && p === '/api/config/public') {
+      const db = dbm.readDb();
+      const s = db.settings;
+      return json(res, 200, {
+        storeName: s.storeName, whatsapp: s.whatsapp, instagram: s.instagram, tiktok: s.tiktok,
+        facebook: s.facebook, email: s.email, phone: s.phone, address: s.address,
+        freeShippingMin: s.freeShippingMin, shippingFlat: s.shippingFlat, announcement: s.announcement,
+        mpEnabled: !!(s.mercadoPagoAccessToken || MP_ACCESS_TOKEN),
+        googleClientId: GOOGLE_CLIENT_ID || '',
+        currency: 'ARS'
+      });
+    }
+
+    // ---------- AUTH ----------
+    if (method === 'POST' && p === '/api/auth/register') {
+      const body = await readJson(req);
+      const name = String(body.name || '').trim();
+      const email = String(body.email || '').trim().toLowerCase();
+      const password = String(body.password || '');
+      const phone = String(body.phone || '').trim();
+      if (name.length < 2) return badRequest(res, 'Ingresá tu nombre');
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return badRequest(res, 'Email inválido');
+      if (password.length < 6) return badRequest(res, 'La contraseña debe tener al menos 6 caracteres');
+      const db = dbm.readDb();
+      if (db.users.find(u => u.email === email)) return badRequest(res, 'Ya existe una cuenta con ese email');
+      const user = { id: dbm.uid('usr_'), name, email, phone, passwordHash: auth.hashPassword(password), role: 'customer', provider: 'local', createdAt: dbm.now() };
+      db.users.push(user);
+      dbm.writeDb(db);
+      const session = auth.createSession(user.id);
+      setSessionCookie(res, session.token);
+      return json(res, 201, { user: auth.sanitizeUser(user), token: session.token });
+    }
+
+    if (method === 'POST' && p === '/api/auth/login') {
+      const body = await readJson(req);
+      const email = String(body.email || '').trim().toLowerCase();
+      const password = String(body.password || '');
+      const db = dbm.readDb();
+      const user = db.users.find(u => u.email === email);
+      if (!user || !auth.verifyPassword(password, user.passwordHash)) return json(res, 401, { error: 'Email o contraseña incorrectos' });
+      const session = auth.createSession(user.id);
+      setSessionCookie(res, session.token);
+      return json(res, 200, { user: auth.sanitizeUser(user), token: session.token });
+    }
+
+    // Google Sign-In (ID token from Google Identity Services)
+    if (method === 'POST' && p === '/api/auth/google') {
+      const body = await readJson(req);
+      const credential = String(body.credential || '').trim();
+      if (!credential) return badRequest(res, 'Falta credential de Google');
+      const googleClientId = GOOGLE_CLIENT_ID;
+      if (!googleClientId) return badRequest(res, 'Google login no está configurado (falta GOOGLE_CLIENT_ID en el servidor)');
+
+      // Verify token with Google tokeninfo endpoint (no external libs)
+      let payload;
+      try {
+        const vr = await fetch('https://oauth2.googleapis.com/tokeninfo?id_token=' + encodeURIComponent(credential));
+        payload = await vr.json();
+        if (!vr.ok) return json(res, 401, { error: 'Token de Google inválido' });
+      } catch (e) {
+        return json(res, 502, { error: 'No se pudo verificar con Google' });
+      }
+
+      const aud = payload.aud;
+      const email = String(payload.email || '').toLowerCase().trim();
+      const emailVerified = String(payload.email_verified) === 'true';
+      const name = String(payload.name || payload.given_name || 'Usuario').trim();
+      const picture = String(payload.picture || '').trim();
+      const sub = String(payload.sub || '').trim();
+
+      if (aud !== googleClientId) return json(res, 401, { error: 'Token de Google no corresponde a esta tienda' });
+      if (!email || !emailVerified) return json(res, 401, { error: 'El email de Google no está verificado' });
+
+      const db = dbm.readDb();
+      let user = db.users.find(u => u.email === email);
+      if (!user) {
+        user = {
+          id: dbm.uid('usr_'),
+          name, email, phone: '',
+          passwordHash: '',
+          role: 'customer',
+          provider: 'google',
+          googleSub: sub,
+          picture,
+          createdAt: dbm.now()
+        };
+        db.users.push(user);
+      } else {
+        user.name = user.name || name;
+        user.provider = user.provider || 'google';
+        user.googleSub = user.googleSub || sub;
+        if (picture) user.picture = picture;
+      }
+      dbm.writeDb(db);
+      const session = auth.createSession(user.id);
+      setSessionCookie(res, session.token);
+      return json(res, 200, { user: auth.sanitizeUser(user), token: session.token });
+    }
+
+    if (method === 'POST' && p === '/api/auth/logout') {
+      const token = auth.getTokenFromReq(req);
+      if (token) auth.destroySession(token);
+      clearSessionCookie(res);
+      return json(res, 200, { ok: true });
+    }
+
+    if (method === 'GET' && p === '/api/auth/me') {
+      const a = auth.getAuth(req);
+      if (!a) return json(res, 200, { user: null });
+      return json(res, 200, { user: a.user });
+    }
+
+    if (method === 'PUT' && p === '/api/auth/me') {
+      const a = auth.requireAuth(req, res); if (!a) return;
+      const body = await readJson(req);
+      let updated;
+      dbm.update(db => {
+        const u = db.users.find(x => x.id === a.user.id);
+        if (!u) return;
+        if (body.name) u.name = String(body.name).trim().slice(0, 80);
+        if (body.phone !== undefined) u.phone = String(body.phone).trim().slice(0, 40);
+        if (body.password) {
+          if (String(body.password).length < 6) throw new Error('La contraseña debe tener al menos 6 caracteres');
+          u.passwordHash = auth.hashPassword(String(body.password));
+        }
+        updated = auth.sanitizeUser(u);
+      });
+      return json(res, 200, { user: updated });
+    }
+
+    // ---------- PRODUCTS (public) ----------
+    if (method === 'GET' && p === '/api/products') {
+      const db = dbm.readDb();
+      let items = db.products.filter(pr => pr.active !== false);
+      const { line, category, q, featured, limit } = Object.fromEntries(url.searchParams);
+      if (line) items = items.filter(pr => pr.line === line);
+      if (category) items = items.filter(pr => pr.category.toLowerCase() === category.toLowerCase());
+      if (featured === '1') items = items.filter(pr => pr.featured);
+      if (q) {
+        const s = q.toLowerCase();
+        items = items.filter(pr => (pr.name||'').toLowerCase().includes(s) || (pr.description||'').toLowerCase().includes(s) || (pr.category||'').toLowerCase().includes(s));
+      }
+      items.sort((a,b) => (a.sort||0)-(b.sort||0) || (a.createdAt < b.createdAt ? 1 : -1));
+      if (limit) items = items.slice(0, Math.max(1, Number(limit)||24));
+      return json(res, 200, { products: items.map(publicProduct) });
+    }
+
+    {
+      const m = match(p, '/api/products/:id');
+      if (method === 'GET' && m) {
+        const db = dbm.readDb();
+        const pr = db.products.find(x => x.id === m.id || x.slug === m.id);
+        if (!pr || pr.active === false) return notFound(res);
+        return json(res, 200, { product: publicProduct(pr) });
+      }
+    }
+
+    // ---------- ADMIN: PRODUCTS ----------
+    if (p.startsWith('/api/admin/')) {
+      const a = auth.requireAdmin(req, res); if (!a) return;
+
+      if (method === 'GET' && p === '/api/admin/products') {
+        const db = dbm.readDb();
+        const items = [...db.products].sort((a,b)=> (a.sort||0)-(b.sort||0) || (a.createdAt < b.createdAt ? 1 : -1));
+        return json(res, 200, { products: items });
+      }
+
+      if (method === 'POST' && p === '/api/admin/products') {
+        const body = await readJson(req);
+        const name = String(body.name || '').trim();
+        if (!name) return badRequest(res, 'El nombre es obligatorio');
+        const pr = {
+          id: dbm.uid('prd_'),
+          slug: dbm.slugify(name),
+          name,
+          category: String(body.category || 'General').trim(),
+          line: String(body.line || 'general').trim().toLowerCase(),
+          price: Number(body.price || 0),
+          oldPrice: body.oldPrice ? Number(body.oldPrice) : null,
+          image: String(body.image || 'assets/images/placeholder-conjunto.svg').trim(),
+          images: Array.isArray(body.images) && body.images.length ? body.images : [String(body.image || 'assets/images/placeholder-conjunto.svg').trim()],
+          description: String(body.description || '').trim(),
+          badge: String(body.badge || '').trim(),
+          stock: Math.max(0, parseInt(body.stock ?? 0, 10) || 0),
+          featured: !!body.featured,
+          active: body.active !== false,
+          createdAt: dbm.now(),
+          updatedAt: dbm.now(),
+          sort: Number(body.sort || 0)
+        };
+        dbm.update(db => db.products.push(pr));
+        return json(res, 201, { product: pr });
+      }
+
+      {
+        const m = match(p, '/api/admin/products/:id');
+        if (m && method === 'PUT') {
+          const body = await readJson(req);
+          let updated = null;
+          dbm.update(db => {
+            const pr = db.products.find(x => x.id === m.id);
+            if (!pr) return;
+            if (body.name !== undefined) { pr.name = String(body.name).trim(); pr.slug = dbm.slugify(pr.name); }
+            if (body.category !== undefined) pr.category = String(body.category).trim();
+            if (body.line !== undefined) pr.line = String(body.line).trim().toLowerCase();
+            if (body.price !== undefined) pr.price = Number(body.price || 0);
+            if (body.oldPrice !== undefined) pr.oldPrice = body.oldPrice ? Number(body.oldPrice) : null;
+            if (body.image !== undefined) pr.image = String(body.image).trim();
+            if (body.images !== undefined) pr.images = Array.isArray(body.images) ? body.images : pr.images;
+            if (body.description !== undefined) pr.description = String(body.description).trim();
+            if (body.badge !== undefined) pr.badge = String(body.badge).trim();
+            if (body.stock !== undefined) pr.stock = Math.max(0, parseInt(body.stock, 10) || 0);
+            if (body.featured !== undefined) pr.featured = !!body.featured;
+            if (body.active !== undefined) pr.active = !!body.active;
+            if (body.sort !== undefined) pr.sort = Number(body.sort || 0);
+            pr.updatedAt = dbm.now();
+            if (pr.image && (!pr.images || !pr.images.length)) pr.images = [pr.image];
+            updated = pr;
+          });
+          if (!updated) return notFound(res);
+          return json(res, 200, { product: updated });
+        }
+        if (m && method === 'DELETE') {
+          let ok = false;
+          dbm.update(db => {
+            const before = db.products.length;
+            db.products = db.products.filter(x => x.id !== m.id);
+            ok = db.products.length !== before;
+          });
+          if (!ok) return notFound(res);
+          return json(res, 200, { ok: true });
+        }
+      }
+
+      if (method === 'POST' && p === '/api/admin/upload') {
+        const buf = await readBody(req, 15 * 1024 * 1024);
+        const { files } = parseMultipart(req, buf);
+        const saved = [];
+        if (!fs.existsSync(UPLOADS_DIR)) fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+        for (const f of files) {
+          if (!/^image\//i.test(f.contentType)) continue;
+          const ext = path.extname(f.filename || '').toLowerCase() || '.jpg';
+          const name = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2,8)}-${safeFilename(path.basename(f.filename || 'image', ext)).slice(0,30)}${ext}`.replace(/-+\./g,'.');
+          const dest = path.join(UPLOADS_DIR, name);
+          fs.writeFileSync(dest, f.data);
+          saved.push({ url: `/assets/images/uploads/${name}`, name: f.filename, size: f.data.length });
+        }
+        if (!saved.length) return badRequest(res, 'No se recibió ninguna imagen válida');
+        return json(res, 201, { files: saved });
+      }
+
+      // ---------- ADMIN: ORDERS ----------
+      if (method === 'GET' && p === '/api/admin/orders') {
+        const db = dbm.readDb();
+        const orders = [...db.orders].sort((a,b)=> (a.createdAt < b.createdAt ? 1 : -1));
+        return json(res, 200, { orders });
+      }
+      {
+        const m = match(p, '/api/admin/orders/:id/status');
+        if (m && method === 'PUT') {
+          const body = await readJson(req);
+          const status = String(body.status || '').trim();
+          const allowed = ['pendiente','pagado','enviado','entregado','cancelado'];
+          if (!allowed.includes(status)) return badRequest(res, 'Estado inválido');
+          let updated = null;
+          dbm.update(db => {
+            const o = db.orders.find(x => x.id === m.id);
+            if (!o) return;
+            o.status = status; o.updatedAt = dbm.now(); updated = o;
+          });
+          if (!updated) return notFound(res);
+          return json(res, 200, { order: updated });
+        }
+      }
+
+      // ---------- ADMIN: SETTINGS ----------
+      if (method === 'GET' && p === '/api/admin/settings') {
+        const db = dbm.readDb();
+        return json(res, 200, { settings: db.settings });
+      }
+      if (method === 'PUT' && p === '/api/admin/settings') {
+        const body = await readJson(req);
+        let settings;
+        dbm.update(db => {
+          const s = db.settings;
+          const fields = ['storeName','whatsapp','instagram','tiktok','facebook','email','phone','address','announcement','mercadoPagoAccessToken'];
+          for (const f of fields) if (body[f] !== undefined) s[f] = String(body[f]).trim();
+          if (body.freeShippingMin !== undefined) s.freeShippingMin = Number(body.freeShippingMin || 0);
+          if (body.shippingFlat !== undefined) s.shippingFlat = Number(body.shippingFlat || 0);
+          settings = s;
+        });
+        return json(res, 200, { settings });
+      }
+
+      // ---------- ADMIN: STATS ----------
+      if (method === 'GET' && p === '/api/admin/stats') {
+        const db = dbm.readDb();
+        const orders = db.orders || [];
+        const paid = orders.filter(o => o.status === 'pagado' || o.status === 'enviado' || o.status === 'entregado');
+        return json(res, 200, {
+          products: db.products.length,
+          activeProducts: db.products.filter(p=>p.active!==false).length,
+          orders: orders.length,
+          pendingOrders: orders.filter(o=>o.status==='pendiente').length,
+          revenue: paid.reduce((s,o)=>s + Number(o.total||0), 0),
+          users: db.users.filter(u=>u.role!=='admin').length
+        });
+      }
+
+      return notFound(res);
+    }
+
+    // ---------- ORDERS ----------
+    if (method === 'POST' && p === '/api/orders') {
+      const body = await readJson(req);
+      const customer = body.customer || {};
+      const name = String(customer.name || '').trim();
+      const email = String(customer.email || '').trim().toLowerCase();
+      const phone = String(customer.phone || '').trim();
+      const address = String(customer.address || '').trim();
+      const city = String(customer.city || '').trim();
+      const province = String(customer.province || '').trim();
+      const postalCode = String(customer.postalCode || '').trim();
+      const notes = String(customer.notes || '').trim();
+      const itemsIn = Array.isArray(body.items) ? body.items : [];
+      if (!name || !email || !phone || !address || !city || !province) return badRequest(res, 'Completá los datos de contacto y envío');
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return badRequest(res, 'Email inválido');
+      if (!itemsIn.length) return badRequest(res, 'El carrito está vacío');
+
+      const db = dbm.readDb();
+      const settings = db.settings;
+      const orderItems = [];
+      for (const it of itemsIn) {
+        const pid = String(it.productId || it.id || '');
+        const qty = Math.max(1, parseInt(it.quantity || 1, 10) || 1);
+        const pr = db.products.find(x => x.id === pid || x.slug === pid);
+        if (!pr || pr.active === false) return badRequest(res, `Producto no disponible (${pid})`);
+        if (pr.stock < qty) return badRequest(res, `Sin stock suficiente para ${pr.name}`);
+        orderItems.push({ productId: pr.id, name: pr.name, price: Number(pr.price), quantity: qty, image: pr.image });
+      }
+      const subtotal = orderItems.reduce((s, it) => s + it.price * it.quantity, 0);
+      const shippingCost = calcShipping(subtotal, settings);
+      const total = subtotal + shippingCost;
+      const userAuth = auth.getAuth(req);
+      const order = {
+        id: dbm.uid('ord_'),
+        number: 'L' + Date.now().toString().slice(-8),
+        userId: userAuth ? userAuth.user.id : null,
+        customer: { name, email, phone, address, city, province, postalCode, notes },
+        items: orderItems,
+        subtotal, shippingCost, total,
+        status: 'pendiente',
+        payment: { method: 'mercadopago', status: 'pending', preferenceId: null, initPoint: null, mpPaymentId: null },
+        createdAt: dbm.now(),
+        updatedAt: dbm.now()
+      };
+
+      // reserve stock
+      for (const it of orderItems) {
+        const pr = db.products.find(x => x.id === it.productId);
+        if (pr) pr.stock = Math.max(0, pr.stock - it.quantity);
+      }
+      db.orders.push(order);
+      dbm.writeDb(db);
+
+      // Mercado Pago
+      try {
+        const pref = await createMercadoPagoPreference(order, settings, url);
+        if (pref) {
+          dbm.update(d => {
+            const o = d.orders.find(x => x.id === order.id);
+            if (o) { o.payment.preferenceId = pref.id; o.payment.initPoint = pref.init_point; o.updatedAt = dbm.now(); }
+          });
+          order.payment.preferenceId = pref.id;
+          order.payment.initPoint = pref.init_point;
+        }
+      } catch (e) {
+        console.error('[MP] preference error:', e.message);
+        // keep order as pending; manual coordination fallback
+        order.payment.error = e.message;
+      }
+
+      return json(res, 201, { order });
+    }
+
+    if (method === 'GET' && match(p, '/api/orders/:id')) {
+      const m = match(p, '/api/orders/:id');
+      const db = dbm.readDb();
+      const order = db.orders.find(o => o.id === m.id);
+      if (!order) return notFound(res);
+      const a = auth.getAuth(req);
+      // allow owner or admin or public with exact id (id acts as token-like reference)
+      if (order.userId && a && a.user.id !== order.userId && a.user.role !== 'admin') return json(res, 403, { error: 'No autorizado' });
+      return json(res, 200, { order });
+    }
+
+    if (method === 'GET' && p === '/api/my/orders') {
+      const a = auth.requireAuth(req, res); if (!a) return;
+      const db = dbm.readDb();
+      const orders = db.orders.filter(o => o.userId === a.user.id).sort((a,b)=> (a.createdAt < b.createdAt ? 1 : -1));
+      return json(res, 200, { orders });
+    }
+
+    // ---------- PAYMENTS WEBHOOK ----------
+    if (method === 'POST' && p === '/api/payments/webhook') {
+      const body = await readJson(req).catch(()=> ({}));
+      const topic = url.searchParams.get('topic') || body.type || body.topic;
+      const paymentId = url.searchParams.get('id') || (body.data && body.data.id) || body.id;
+      // Respond fast
+      if (topic === 'payment' || topic === 'payment.created' || url.searchParams.get('type') === 'payment') {
+        const token = (dbm.readDb().settings.mercadoPagoAccessToken) || MP_ACCESS_TOKEN;
+        if (token && paymentId) {
+          try {
+            const r = await fetch(`https://api.mercadopago.com/v1/payments/${paymentId}`, {
+              headers: { 'Authorization': `Bearer ${token}` }
+            });
+            const pay = await r.json();
+            if (r.ok && pay.external_reference) {
+              dbm.update(db => {
+                const o = db.orders.find(x => x.id === pay.external_reference);
+                if (!o) return;
+                const wasCancelled = o.status === 'cancelado';
+                o.payment.mpPaymentId = String(pay.id);
+                o.payment.status = pay.status;
+                o.payment.statusDetail = pay.status_detail;
+                if (pay.status === 'approved') o.status = 'pagado';
+                else if (pay.status === 'rejected' || pay.status === 'cancelled') {
+                  o.status = 'cancelado';
+                  // restore stock once
+                  if (!wasCancelled) {
+                    for (const it of (o.items || [])) {
+                      const pr = db.products.find(x => x.id === it.productId);
+                      if (pr) pr.stock = (pr.stock || 0) + (it.quantity || 0);
+                    }
+                  }
+                } else o.status = 'pendiente';
+                o.updatedAt = dbm.now();
+              });
+            }
+          } catch (e) { console.error('[webhook] error', e.message); }
+        }
+      }
+      return json(res, 200, { ok: true });
+    }
+
+    // Manual confirm (admin fallback when no MP token / cash transfer)
+    {
+      const m = match(p, '/api/admin/orders/:id/confirm-payment');
+      if (method === 'POST' && m) {
+        const a = auth.requireAdmin(req, res); if (!a) return;
+        let updated;
+        dbm.update(db => {
+          const o = db.orders.find(x => x.id === m.id);
+          if (!o) return;
+          o.status = 'pagado';
+          o.payment.status = 'approved';
+          o.payment.method = o.payment.method || 'manual';
+          o.updatedAt = dbm.now();
+          updated = o;
+        });
+        if (!updated) return notFound(res);
+        return json(res, 200, { order: updated });
+      }
+    }
+
+    // ---------- STATIC FILES ----------
+    if (method === 'GET' || method === 'HEAD') {
+      let reqPath = decodeURIComponent(p);
+      if (reqPath === '/') reqPath = '/index.html';
+      // prevent path traversal
+      const safe = path.normalize(reqPath).replace(/^(\.\.[/\\])+/, '');
+
+      // Serve uploads from configured UPLOADS_DIR (supports persistent volume)
+      if (safe.startsWith('/assets/images/uploads/')) {
+        const upName = path.basename(safe);
+        const upPath = path.join(UPLOADS_DIR, upName);
+        if (fs.existsSync(upPath) && fs.statSync(upPath).isFile()) {
+          if (method === 'HEAD') { res.writeHead(200); return res.end(); }
+          return serveFile(res, upPath);
+        }
+      }
+
+      const filePath = path.join(ROOT, safe);
+      if (!filePath.startsWith(ROOT)) return notFound(res);
+
+      if (fs.existsSync(filePath) && fs.statSync(filePath).isDirectory()) {
+        const idx = path.join(filePath, 'index.html');
+        if (fs.existsSync(idx)) {
+          if (method === 'HEAD') { res.writeHead(200); return res.end(); }
+          return serveFile(res, idx);
+        }
+      }
+      if (fs.existsSync(filePath) && fs.statSync(filePath).isFile()) {
+        if (method === 'HEAD') { res.writeHead(200); return res.end(); }
+        return serveFile(res, filePath);
+      }
+      // SPA-ish fallback for pretty paths? no, keep static
+      return notFound(res);
+    }
+
+    return notFound(res);
+  } catch (err) {
+    console.error(err);
+    if (res.headersSent) return;
+    return json(res, 500, { error: err.message || 'Error interno' });
+  }
+});
+
+seed();
+server.listen(PORT, HOST, () => {
+  console.log(`LIVORA server running on ${BASE_URL} (port ${PORT})`);
+  console.log(`Admin: ${ADMIN_EMAIL}`);
+});

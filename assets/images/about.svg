@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#D4C4A8"/>
+      <stop offset="40%" stop-color="#C8A882"/>
+      <stop offset="100%" stop-color="#A89070"/>
+    </linearGradient>
+    <linearGradient id="satin" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#E8DCC8" stop-opacity="0.6"/>
+      <stop offset="50%" stop-color="#F5EDE3" stop-opacity="0.3"/>
+      <stop offset="100%" stop-color="#D4C4A8" stop-opacity="0.5"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="30%" cy="40%" r="50%">
+      <stop offset="0%" stop-color="#5B1824" stop-opacity="0.15"/>
+      <stop offset="100%" stop-color="#5B1824" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="1920" height="1080" fill="url(#bg)"/>
+  <rect width="1920" height="1080" fill="url(#glow)"/>
+  <!-- Satin folds -->
+  <path d="M0 400 Q480 350 960 420 T1920 380 L1920 1080 L0 1080Z" fill="url(#satin)" opacity="0.4"/>
+  <path d="M0 600 Q640 550 1280 620 T1920 580 L1920 1080 L0 1080Z" fill="#E8DCC8" opacity="0.2"/>
+  <path d="M200 200 Q600 100 1000 250 T1800 180" stroke="#C8A46A" stroke-width="1" opacity="0.3" fill="none"/>
+  <path d="M100 500 Q500 450 900 520 T1700 480" stroke="#C8A46A" stroke-width="0.5" opacity="0.2" fill="none"/>
+  <!-- Decorative elements -->
+  <circle cx="400" cy="350" r="200" fill="#5B1824" opacity="0.08"/>
+  <text x="960" y="540" text-anchor="middle" font-family="Georgia, serif" font-size="24" fill="#5B1824" opacity="0.3" letter-spacing="8">LIVORA</text>
+</svg>
