@@ -2278,3 +2278,42 @@ body[data-page="nueva-coleccion"] .page-content {
 .promo-banner__close{position:absolute;right:12px;top:50%;transform:translateY(-50%);background:none;border:none;color:#FFF9F6;font-size:1.2rem;line-height:1;cursor:pointer;opacity:.85;}
 .promo-banner__close:hover{opacity:1;}
 [data-theme="dark"] .promo-banner{background:#8A3A48;color:#FFF9F6;}
+
+/* ===== Account verification / profile ===== */
+.form-grid--single{grid-template-columns:1fr;}
+.account-form__hint{margin:.25rem 0 0;font-size:.8rem;line-height:1.75;color:#7a6f6c;}
+.account-check{display:flex;gap:.75rem;align-items:flex-start;font-size:.84rem;line-height:1.7;color:#5a504d;margin:.25rem 0 .25rem;}
+.account-check input{margin-top:.25rem;accent-color:#6B2532;}
+.account-check a{color:#6B2532;}
+.account-verify{max-width:620px;margin:0 auto;}
+.account-verify__card{background:#FBF8F5;border:1px solid rgba(91,24,36,.08);padding:2rem;}
+.account-verify__text{color:#6a5f5b;line-height:1.8;margin:0 0 1.25rem;font-size:.94rem;}
+.account-step{margin-top:.5rem;}
+.account-code-input{font-size:1.5rem !important;letter-spacing:.35em;text-align:center;font-weight:600;}
+.account-link-btn{background:none;border:none;padding:0;margin-top:1rem;color:#6B2532;font:inherit;font-size:.82rem;text-decoration:underline;cursor:pointer;}
+.account-link-btn:disabled{opacity:.6;cursor:default;}
+.account-verify__footer{margin-top:1.25rem;padding-top:1rem;border-top:1px solid rgba(91,24,36,.08);}
+.account-badges{display:flex;gap:.6rem;flex-wrap:wrap;margin-top:.9rem;}
+.account-badge{display:inline-flex;padding:.45rem .75rem;font-size:.62rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;background:#f3f1f0;color:#7a6f6c;}
+.account-badge.is-ok{background:#e9f0ea;color:#4a7a52;}
+.account-grid{display:grid;grid-template-columns:1fr 1.5fr;gap:1.5rem;align-items:start;}
+.account-card{background:#FBF8F5;border:1px solid rgba(91,24,36,.08);padding:1.5rem;}
+.account-data{display:flex;flex-direction:column;gap:0;}
+.account-data__row{display:flex;justify-content:space-between;gap:1rem;padding:.75rem 0;border-bottom:1px dashed rgba(91,24,36,.1);font-size:.88rem;}
+.account-data__row:last-child{border-bottom:none;}
+.account-data__k{color:#7a6f6c;}
+.account-data__v{color:#3d2f2c;font-weight:500;text-align:right;}
+@media (max-width: 900px){ .account-grid{grid-template-columns:1fr;} }
+[data-theme="dark"] .account-verify__card,
+[data-theme="dark"] .account-card{background:var(--color-bg-alt);border-color:rgba(240,232,228,.08);}
+[data-theme="dark"] .account-verify__text,
+[data-theme="dark"] .account-form__hint,
+[data-theme="dark"] .account-data__k,
+[data-theme="dark"] .account-check{color:#D6CCCA;}
+[data-theme="dark"] .account-data__v,
+[data-theme="dark"] .account-check span{color:#F6F1EE;}
+[data-theme="dark"] .account-data__row{border-bottom-color:rgba(240,232,228,.1);}
+[data-theme="dark"] .account-link-btn,
+[data-theme="dark"] .account-check a{color:#E0C48D;}
+[data-theme="dark"] .account-badge{background:#3a302f;color:#D6CCCA;}
+[data-theme="dark"] .account-badge.is-ok{background:#2f3a31;color:#b7d6bf;}

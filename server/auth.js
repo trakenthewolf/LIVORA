@@ -17,8 +17,64 @@ function verifyPassword(password, stored) {
 
 function sanitizeUser(user) {
   if (!user) return null;
-  const { passwordHash, ...rest } = user;
+  const { passwordHash, verificationCodeHash, verificationCodeExpiresAt, verificationAttempts, ...rest } = user;
+  // computed helpers for frontend
+  rest.emailVerified = !!user.emailVerified;
+  rest.profileComplete = isProfileComplete(user);
+  rest.canPurchase = !!user.emailVerified && isProfileComplete(user);
   return rest;
+}
+
+function normalizeDni(dni) {
+  return String(dni || '').replace(/[^0-9]/g, '');
+}
+
+function isProfileComplete(user) {
+  if (!user) return false;
+  if (user.role === 'admin') return true;
+  const name = String(user.name || '').trim();
+  const dni = normalizeDni(user.dni);
+  const city = String(user.city || '').trim();
+  const phone = String(user.phone || '').trim();
+  return name.length >= 5 && dni.length >= 7 && dni.length <= 9 && city.length >= 2 && phone.length >= 8;
+}
+
+function generateVerificationCode() {
+  return String(Math.floor(100000 + Math.random() * 900000));
+}
+
+function hashCode(code) {
+  return crypto.createHash('sha256').update(String(code)).digest('hex');
+}
+
+function setVerificationCode(user, minutes = 15) {
+  const code = generateVerificationCode();
+  user.verificationCodeHash = hashCode(code);
+  user.verificationCodeExpiresAt = new Date(Date.now() + minutes * 60 * 1000).toISOString();
+  user.verificationAttempts = 0;
+  user.verificationSentAt = new Date().toISOString();
+  return code;
+}
+
+function verifyCodeForUser(user, code) {
+  if (!user || !user.verificationCodeHash || !user.verificationCodeExpiresAt) {
+    return { ok: false, reason: 'No hay un código pendiente. Pedí uno nuevo.' };
+  }
+  if (new Date(user.verificationCodeExpiresAt).getTime() < Date.now()) {
+    return { ok: false, reason: 'El código venció. Pedí uno nuevo.' };
+  }
+  user.verificationAttempts = Number(user.verificationAttempts || 0) + 1;
+  if (user.verificationAttempts > 8) {
+    return { ok: false, reason: 'Demasiados intentos. Pedí un código nuevo.' };
+  }
+  const ok = hashCode(code) === user.verificationCodeHash;
+  if (!ok) return { ok: false, reason: 'Código incorrecto.' };
+  user.emailVerified = true;
+  user.verifiedAt = new Date().toISOString();
+  user.verificationCodeHash = null;
+  user.verificationCodeExpiresAt = null;
+  user.verificationAttempts = 0;
+  return { ok: true };
 }
 
 function createSession(userId) {
@@ -100,5 +156,6 @@ function requireAdmin(req, res) {
 module.exports = {
   hashPassword, verifyPassword, sanitizeUser,
   createSession, getSession, destroySession,
-  parseCookies, getTokenFromReq, getAuth, requireAuth, requireAdmin
+  parseCookies, getTokenFromReq, getAuth, requireAuth, requireAdmin,
+  normalizeDni, isProfileComplete, generateVerificationCode, setVerificationCode, verifyCodeForUser
 };

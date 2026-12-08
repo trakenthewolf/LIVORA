@@ -30,6 +30,10 @@ function seed() {
         passwordHash: auth.hashPassword(ADMIN_PASSWORD),
         role: 'admin',
         phone: '',
+        dni: '',
+        city: '',
+        emailVerified: true,
+        profileComplete: true,
         createdAt: dbm.now()
       });
       console.log(`[seed] Admin creado: ${adminEmail}`);
@@ -38,6 +42,7 @@ function seed() {
       existing.role = 'admin';
       existing.passwordHash = auth.hashPassword(ADMIN_PASSWORD);
       if (!existing.name) existing.name = 'Admin LIVORA';
+      existing.emailVerified = true;
     }
     if (ADMIN_PASSWORD === 'Livora2026!' || adminEmail === 'admin@livora.com') {
       console.warn('[seguridad] Estás usando credenciales admin por defecto. Configurá ADMIN_EMAIL y ADMIN_PASSWORD en variables de entorno.');
@@ -199,17 +204,48 @@ const server = http.createServer(async (req, res) => {
       const email = String(body.email || '').trim().toLowerCase();
       const password = String(body.password || '');
       const phone = String(body.phone || '').trim();
-      if (name.length < 2) return badRequest(res, 'Ingresá tu nombre');
+      const dni = auth.normalizeDni(body.dni);
+      const city = String(body.city || '').trim();
+      const acceptedTerms = !!body.acceptedTerms;
+
+      if (name.length < 5 || !name.includes(' ')) return badRequest(res, 'Ingresá tu nombre y apellido completo');
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return badRequest(res, 'Email inválido');
       if (password.length < 6) return badRequest(res, 'La contraseña debe tener al menos 6 caracteres');
+      if (dni.length < 7 || dni.length > 9) return badRequest(res, 'Ingresá un DNI válido');
+      if (city.length < 2) return badRequest(res, 'Ingresá tu localidad');
+      if (phone.replace(/[^0-9]/g,'').length < 8) return badRequest(res, 'Ingresá un teléfono válido');
+      if (!acceptedTerms) return badRequest(res, 'Tenés que aceptar los términos para crear la cuenta');
+
       const db = dbm.readDb();
       if (db.users.find(u => u.email === email)) return badRequest(res, 'Ya existe una cuenta con ese email');
-      const user = { id: dbm.uid('usr_'), name, email, phone, passwordHash: auth.hashPassword(password), role: 'customer', provider: 'local', createdAt: dbm.now() };
+      if (db.users.find(u => auth.normalizeDni(u.dni) === dni)) return badRequest(res, 'Ya existe una cuenta registrada con ese DNI');
+
+      const user = {
+        id: dbm.uid('usr_'),
+        name, email, phone, dni, city,
+        passwordHash: auth.hashPassword(password),
+        role: 'customer',
+        provider: 'local',
+        emailVerified: false,
+        acceptedTermsAt: dbm.now(),
+        createdAt: dbm.now(),
+        updatedAt: dbm.now()
+      };
+      const code = auth.setVerificationCode(user, 15);
       db.users.push(user);
       dbm.writeDb(db);
+
+      try {
+        const mail = mailer.verificationEmail({ name, code });
+        await mailer.sendEmail({ to: email, subject: mail.subject, html: mail.html, text: mail.text });
+      } catch (err) {
+        console.error('[register] email send failed:', err.message);
+        // keep account created; user can resend code
+      }
+
       const session = auth.createSession(user.id);
       setSessionCookie(res, session.token);
-      return json(res, 201, { user: auth.sanitizeUser(user), token: session.token });
+      return json(res, 201, { user: auth.sanitizeUser(user), requiresVerification: true, devCode: (!process.env.RESEND_API_KEY ? code : undefined) });
     }
 
     if (method === 'POST' && p === '/api/auth/login') {
@@ -222,6 +258,80 @@ const server = http.createServer(async (req, res) => {
       const session = auth.createSession(user.id);
       setSessionCookie(res, session.token);
       return json(res, 200, { user: auth.sanitizeUser(user), token: session.token });
+    }
+
+    if (method === 'POST' && p === '/api/auth/verify-email') {
+      const a = auth.requireAuth(req, res); if (!a) return;
+      const body = await readJson(req);
+      const code = String(body.code || '').replace(/[^0-9]/g, '').trim();
+      if (code.length !== 6) return badRequest(res, 'Ingresá el código de 6 dígitos');
+      let result, sanitized;
+      dbm.update(db => {
+        const user = db.users.find(u => u.id === a.user.id);
+        if (!user) return;
+        result = auth.verifyCodeForUser(user, code);
+        if (result.ok) { user.updatedAt = dbm.now(); }
+        sanitized = auth.sanitizeUser(user);
+      });
+      if (!result || !result.ok) return badRequest(res, (result && result.reason) || 'No se pudo verificar');
+      return json(res, 200, { ok: true, user: sanitized });
+    }
+
+    if (method === 'POST' && p === '/api/auth/resend-code') {
+      const a = auth.requireAuth(req, res); if (!a) return;
+      let out = { ok: false };
+      let userEmail, userName, code;
+      dbm.update(db => {
+        const user = db.users.find(u => u.id === a.user.id);
+        if (!user) return;
+        if (user.emailVerified) { out = { ok: true, already: true }; return; }
+        const last = user.verificationSentAt ? new Date(user.verificationSentAt).getTime() : 0;
+        if (Date.now() - last < 60 * 1000) { out = { ok: false, error: 'Esperá un minuto antes de pedir otro código.' }; return; }
+        code = auth.setVerificationCode(user, 15);
+        user.updatedAt = dbm.now();
+        userEmail = user.email; userName = user.name;
+        out = { ok: true };
+      });
+      if (!out.ok) return badRequest(res, out.error || 'No se pudo reenviar');
+      if (out.already) return json(res, 200, { ok: true, alreadyVerified: true });
+      try {
+        const mail = mailer.verificationEmail({ name: userName, code });
+        await mailer.sendEmail({ to: userEmail, subject: mail.subject, html: mail.html, text: mail.text });
+      } catch (err) {
+        console.error('[resend] email failed:', err.message);
+        return json(res, 500, { error: 'No se pudo enviar el email. Intentá de nuevo.' });
+      }
+      return json(res, 200, { ok: true, devCode: (!process.env.RESEND_API_KEY ? code : undefined) });
+    }
+
+    if (method === 'POST' && p === '/api/auth/complete-profile') {
+      const a = auth.requireAuth(req, res); if (!a) return;
+      const body = await readJson(req);
+      const name = String(body.name || '').trim();
+      const phone = String(body.phone || '').trim();
+      const dni = auth.normalizeDni(body.dni);
+      const city = String(body.city || '').trim();
+
+      if (name.length < 5 || !name.includes(' ')) return badRequest(res, 'Ingresá tu nombre y apellido completo');
+      if (dni.length < 7 || dni.length > 9) return badRequest(res, 'Ingresá un DNI válido');
+      if (city.length < 2) return badRequest(res, 'Ingresá tu localidad');
+      if (phone.replace(/[^0-9]/g,'').length < 8) return badRequest(res, 'Ingresá un teléfono válido');
+
+      let sanitized, conflict = null;
+      dbm.update(db => {
+        const other = db.users.find(u => auth.normalizeDni(u.dni) === dni && u.id !== a.user.id);
+        if (other) { conflict = 'Ya existe una cuenta registrada con ese DNI'; return; }
+        const user = db.users.find(u => u.id === a.user.id);
+        if (!user) return;
+        user.name = name;
+        user.phone = phone;
+        user.dni = dni;
+        user.city = city;
+        user.updatedAt = dbm.now();
+        sanitized = auth.sanitizeUser(user);
+      });
+      if (conflict) return badRequest(res, conflict);
+      return json(res, 200, { user: sanitized });
     }
 
     // Google Sign-In (ID token from Google Identity Services)
@@ -257,25 +367,36 @@ const server = http.createServer(async (req, res) => {
       if (!user) {
         user = {
           id: dbm.uid('usr_'),
-          name, email, phone: '',
+          name,
+          email,
+          phone: '',
+          dni: '',
+          city: '',
           passwordHash: '',
           role: 'customer',
           provider: 'google',
           googleSub: sub,
           picture,
-          createdAt: dbm.now()
+          emailVerified: true, // verified by Google
+          verifiedAt: dbm.now(),
+          acceptedTermsAt: dbm.now(),
+          createdAt: dbm.now(),
+          updatedAt: dbm.now()
         };
         db.users.push(user);
       } else {
         user.name = user.name || name;
-        user.provider = user.provider || 'google';
-        user.googleSub = user.googleSub || sub;
+        if (!user.provider) user.provider = 'google';
+        if (!user.googleSub) user.googleSub = sub;
         if (picture) user.picture = picture;
+        // if they previously had an unverified local account with same email, mark verified because Google proved ownership
+        if (!user.emailVerified) { user.emailVerified = true; user.verifiedAt = dbm.now(); }
+        user.updatedAt = dbm.now();
       }
       dbm.writeDb(db);
       const session = auth.createSession(user.id);
       setSessionCookie(res, session.token);
-      return json(res, 200, { user: auth.sanitizeUser(user), token: session.token });
+      return json(res, 200, { user: auth.sanitizeUser(user), token: session.token, needsProfile: !auth.isProfileComplete(user) });
     }
 
     if (method === 'POST' && p === '/api/auth/logout') {
@@ -530,18 +651,30 @@ const server = http.createServer(async (req, res) => {
     // ---------- ORDERS ----------
     if (method === 'POST' && p === '/api/orders') {
       const body = await readJson(req);
+      const authInfo = auth.getAuth(req);
+      if (!authInfo) return json(res, 401, { error: 'Tenés que iniciar sesión para comprar.', code: 'AUTH_REQUIRED' });
+
+      // Reload full user from DB for up-to-date verification/profile status
+      const dbFresh = dbm.readDb();
+      const fullUser = dbFresh.users.find(u => u.id === authInfo.user.id);
+      if (!fullUser) return json(res, 401, { error: 'Sesión inválida. Iniciá sesión de nuevo.', code: 'AUTH_REQUIRED' });
+      if (!fullUser.emailVerified) return json(res, 403, { error: 'Tenés que verificar tu email antes de comprar. Revisá tu código de verificación en Mi cuenta.', code: 'EMAIL_NOT_VERIFIED' });
+      if (!auth.isProfileComplete(fullUser)) return json(res, 403, { error: 'Completá tu perfil (nombre completo, DNI, teléfono y localidad) antes de comprar.', code: 'PROFILE_INCOMPLETE' });
+
       const customer = body.customer || {};
-      const name = String(customer.name || '').trim();
-      const email = String(customer.email || '').trim().toLowerCase();
-      const phone = String(customer.phone || '').trim();
+      const name = String(customer.name || fullUser.name || '').trim();
+      const email = String(customer.email || fullUser.email || '').trim().toLowerCase();
+      const phone = String(customer.phone || fullUser.phone || '').trim();
+      const dni = auth.normalizeDni(customer.dni || fullUser.dni || '');
+      const city = String(customer.city || fullUser.city || '').trim();
       const address = String(customer.address || '').trim();
-      const city = String(customer.city || '').trim();
       const province = String(customer.province || '').trim();
       const postalCode = String(customer.postalCode || '').trim();
       const notes = String(customer.notes || '').trim();
       const itemsIn = Array.isArray(body.items) ? body.items : [];
       if (!name || !email || !phone || !address || !city || !province) return badRequest(res, 'Completá los datos de contacto y envío');
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return badRequest(res, 'Email inválido');
+      if (dni && (dni.length < 7 || dni.length > 9)) return badRequest(res, 'DNI inválido');
       if (!itemsIn.length) return badRequest(res, 'El carrito está vacío');
 
       const db = dbm.readDb();
@@ -567,7 +700,7 @@ const server = http.createServer(async (req, res) => {
         id: dbm.uid('ord_'),
         number: 'L' + Date.now().toString().slice(-8),
         userId: userAuth ? userAuth.user.id : null,
-        customer: { name, email, phone, address, city, province, postalCode, notes },
+        customer: { name, email, phone, dni, address, city, province, postalCode, notes },
         items: orderItems,
         subtotal, shippingCost, total,
         status: 'pendiente',
