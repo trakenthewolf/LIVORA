@@ -788,6 +788,8 @@ const server = http.createServer(async (req, res) => {
       if (!fullUser) return json(res, 401, { error: 'Sesión inválida. Iniciá sesión de nuevo.', code: 'AUTH_REQUIRED' });
       if (!fullUser.emailVerified) return json(res, 403, { error: 'Tenés que activar tu cuenta antes de comprar. Revisá tu email (te enviamos un enlace de activación).', code: 'EMAIL_NOT_VERIFIED' });
 
+      if (fullUser.role === 'admin') return json(res, 403, { error: 'La cuenta de administrador es solo para gestionar la tienda (no puede realizar compras).', code: 'ADMIN_CANNOT_BUY' });
+
       const customer = body.customer || {};
       const name = String(customer.name || fullUser.fullName || fullUser.name || '').trim();
       const email = String(customer.email || fullUser.email || '').trim().toLowerCase();

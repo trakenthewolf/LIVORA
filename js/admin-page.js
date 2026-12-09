@@ -595,11 +595,7 @@
     }catch(err){ showError(errEl, err.message || 'No se pudieron guardar los banners.'); }
   });
 
-  // ---- Settings ----
-  const settingsForm = document.getElementById('settingsForm');
-  const settingsError = document.getElementById('settingsError');
-  const settingsSuccess = document.getElementById('settingsSuccess');
-
+  // ---- Settings (split into sections) ----
   function parseCategoriesText(text){
     return String(text||'').split('|').map(part=>{
       const [namePart, subsPart] = part.split(':');
@@ -633,13 +629,26 @@
       fillCategorySelects();
       bannersCache = Array.isArray(s.banners) ? JSON.parse(JSON.stringify(s.banners)) : [];
       renderBanners();
-    } catch(err){ showError(settingsError, err.message || 'No se pudo cargar la configuración.'); }
+    } catch(err){ console.error(err); }
   }
 
-  settingsForm?.addEventListener('submit', async (e)=>{
+  async function saveSettingsPatch(patch, errEl, okEl, btn){
+    clearError(errEl); if(okEl) okEl.style.display='none';
+    const original = btn ? btn.innerHTML : null;
+    if(btn){ btn.disabled=true; btn.innerHTML='<span>Guardando...</span>'; }
+    try {
+      const data = await LivoraStore.api('../api/admin/settings', { method:'PUT', body: JSON.stringify(patch) });
+      settingsCache = { ...(settingsCache||{}), ...(data.settings||{}) };
+      if(data.settings?.categories) { categories = data.settings.categories; fillCategorySelects(); }
+      if(okEl){ okEl.style.display='block'; setTimeout(()=>okEl.style.display='none', 2500); }
+      return data.settings;
+    } catch(err){ showError(errEl, err.message || 'No se pudo guardar'); }
+    finally { if(btn){ btn.disabled=false; btn.innerHTML = original; } }
+  }
+
+  document.getElementById('contactSettingsForm')?.addEventListener('submit', async (e)=>{
     e.preventDefault();
-    clearError(settingsError); settingsSuccess.style.display='none';
-    const body = {
+    await saveSettingsPatch({
       storeName: document.getElementById('sStoreName').value.trim(),
       whatsapp: document.getElementById('sWhatsapp').value.trim(),
       email: document.getElementById('sEmail').value.trim(),
@@ -650,28 +659,33 @@
       address: document.getElementById('sAddress').value.trim(),
       city: document.getElementById('sCity').value.trim(),
       province: document.getElementById('sProvince').value.trim(),
+    }, document.getElementById('contactError'), document.getElementById('contactSuccess'), e.submitter);
+  });
+
+  document.getElementById('contentForm')?.addEventListener('submit', async (e)=>{
+    e.preventDefault();
+    await saveSettingsPatch({
+      announcement: document.getElementById('sAnnouncement').value.trim(),
       aboutText: document.getElementById('sAboutText').value.trim(),
       aboutMission: document.getElementById('sAboutMission').value.trim(),
+      promoBannerText: document.getElementById('sPromoText').value.trim(),
+      promoBannerLink: document.getElementById('sPromoLink').value.trim(),
+      promoBannerEnabled: !!document.getElementById('sPromoEnabled').checked,
+      categories: parseCategoriesText(document.getElementById('sCategories').value || '')
+    }, document.getElementById('contentError'), document.getElementById('contentSuccess'), e.submitter);
+  });
+
+  document.getElementById('shippingForm')?.addEventListener('submit', async (e)=>{
+    e.preventDefault();
+    await saveSettingsPatch({
       freeShippingMin: Number(document.getElementById('sFreeShippingMin').value || 0),
       shippingFlat: Number(document.getElementById('sShippingFlat').value || 0),
-      announcement: document.getElementById('sAnnouncement').value.trim(),
       mercadoPagoAccessToken: document.getElementById('sMpToken').value.trim(),
       bankAlias: document.getElementById('sBankAlias').value.trim(),
       bankCbu: document.getElementById('sBankCbu').value.trim(),
       bankHolder: document.getElementById('sBankHolder').value.trim(),
       bankName: document.getElementById('sBankName').value.trim() || 'Santander',
-      promoBannerText: document.getElementById('sPromoText').value.trim(),
-      promoBannerLink: document.getElementById('sPromoLink').value.trim(),
-      promoBannerEnabled: !!document.getElementById('sPromoEnabled').checked,
-      categories: parseCategoriesText(document.getElementById('sCategories').value || '')
-    };
-    try {
-      const data = await LivoraStore.api('../api/admin/settings', { method:'PUT', body: JSON.stringify(body) });
-      settingsCache = data.settings || settingsCache;
-      if(data.settings?.categories) { categories = data.settings.categories; fillCategorySelects(); }
-      settingsSuccess.style.display='block';
-      setTimeout(()=>settingsSuccess.style.display='none', 2500);
-    } catch(err){ showError(settingsError, err.message || 'No se pudo guardar'); }
+    }, document.getElementById('shippingError'), document.getElementById('shippingSuccess'), e.submitter);
   });
 
   // ---- Stats / dashboard ----

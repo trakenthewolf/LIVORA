@@ -198,6 +198,67 @@ function renderProductGrid(containerId, products, basePath = '', options = {}) {
 }
 
 
+function applyAdminStoreMode() {
+  const user = window.LIVORA_USER;
+  const isAdmin = !!(user && user.role === 'admin');
+  document.body.classList.toggle('is-admin', isAdmin);
+  if (isAdmin) {
+    document.querySelectorAll('[data-add-cart], .product-card__add-cart, #addToCartBtn').forEach(el => {
+      if (el.tagName === 'BUTTON') { el.disabled = true; el.title = 'Modo administrador: la compra está deshabilitada'; el.style.opacity = '.55'; }
+    });
+    // cart/checkout pages: show admin notice
+    const cartMain = document.querySelector('[data-cart-page], .cart-page, #cartItems');
+    const checkoutMain = document.querySelector('[data-checkout-page], .checkout-page, #checkoutForm');
+    if (cartMain || checkoutMain) {
+      const target = document.querySelector('.page-content .container') || document.querySelector('main');
+      if (target && !document.getElementById('adminStoreNotice')) {
+        const n = document.createElement('div');
+        n.id = 'adminStoreNotice';
+        n.className = 'admin-store-notice';
+        n.innerHTML = '<p><strong>Modo administrador:</strong> esta cuenta es para gestionar la tienda. La compra está deshabilitada. <a href="' + ((window.LEVEECEIA_COMPONENTS && LEVEECEIA_COMPONENTS.getBasePath && LEVEECEIA_COMPONENTS.getBasePath()) || '') + 'pages/admin.html">Ir al panel de control</a></p>';
+        target.insertBefore(n, target.firstChild);
+      }
+    }
+  }
+}
+window.addEventListener('livora:user', () => { applyAdminStoreMode(); syncStoreLinks(); });
+window.addEventListener('livora:config', () => { syncStoreLinks(); });;
+
+
+function syncStoreLinks() {
+  const cfg = window.LEVEECEIA_CONFIG || {};
+  const wa = (cfg.whatsapp || '').replace(/[^0-9]/g,'');
+  const waUrl = wa ? `https://wa.me/${wa}` : null;
+  const set = (sel, href) => { if(!href) return; document.querySelectorAll(sel).forEach(a => a.setAttribute('href', href)); };
+  if (waUrl) {
+    set('[data-social="whatsapp"]', waUrl);
+    set('a[href*="wa.me/5491112345678"]', waUrl);
+  }
+  if (cfg.instagram) set('[data-social="instagram"]', cfg.instagram);
+  if (cfg.tiktok) set('[data-social="tiktok"]', cfg.tiktok);
+  if (cfg.facebook) set('[data-social="facebook"]', cfg.facebook);
+  // contact page info
+  const waText = document.querySelector('[data-store-whatsapp-text]');
+  if (waText && wa) waText.textContent = '+' + wa.replace(/^54/,'54 ');
+  const emailEl = document.querySelector('[data-store-email]');
+  if (emailEl && cfg.email) { emailEl.textContent = cfg.email; if(emailEl.tagName==='A') emailEl.href = `mailto:${cfg.email}`; }
+  const phoneEl = document.querySelector('[data-store-phone]');
+  if (phoneEl && cfg.phone) phoneEl.textContent = cfg.phone;
+  const addrEl = document.querySelector('[data-store-address]');
+  const addr = [cfg.address, cfg.city, cfg.province].filter(Boolean).join(', ');
+  if (addrEl && addr) addrEl.textContent = addr;
+  const waVal = document.getElementById('contactWhatsAppValue');
+  if (waVal && wa) { waVal.href = waUrl; waVal.textContent = (cfg.phone || ('+' + wa)); }
+  const emailVal = document.getElementById('contactEmailValue');
+  if (emailVal && cfg.email) { emailVal.textContent = cfg.email; emailVal.href = `mailto:${cfg.email}`; }
+
+  // About page dynamic content
+  const aboutText = document.getElementById('aboutTextDisplay');
+  if (aboutText && cfg.aboutText) aboutText.textContent = cfg.aboutText;
+  const aboutMission = document.getElementById('aboutMissionDisplay');
+  if (aboutMission && cfg.aboutMission) aboutMission.textContent = cfg.aboutMission;
+}
+
 function initStoreBanners() {
   const apply = () => {
     const cfg = window.LEVEECEIA_CONFIG || {};
@@ -229,6 +290,8 @@ function initStoreBanners() {
     }
 
     renderDynamicBanners(cfg);
+    syncStoreLinks();
+    applyAdminStoreMode();
   };
   apply();
   window.addEventListener('livora:config', apply);
