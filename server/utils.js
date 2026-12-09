@@ -84,7 +84,7 @@ function serveFile(res, filePath, req) {
   // HTML should revalidate (so deploys show up). Static assets can be cached aggressively.
   const cacheControl = isHtml
     ? 'no-cache'
-    : (isAsset ? 'public, max-age=604800, stale-while-revalidate=86400' : 'no-cache');
+    : (isAsset ? 'public, max-age=0, must-revalidate' : 'no-cache');
 
   const etag = 'W/"' + stat.size.toString(16) + '-' + Math.floor(stat.mtimeMs).toString(16) + '"';
   const headers = {

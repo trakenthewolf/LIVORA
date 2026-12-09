@@ -24,7 +24,7 @@ const LEVEECEIA_CONFIG = {
 (async function loadPublicConfig() {
   try {
     const base = window.location.pathname.includes('/pages/') ? '../' : '';
-    const res = await fetch(base + 'api/config/public', { credentials: 'same-origin' });
+    const res = await fetch(base + 'api/config/public', { credentials: 'same-origin', cache: 'no-store' });
     if (!res.ok) return;
     const cfg = await res.json();
     Object.assign(LEVEECEIA_CONFIG, cfg);

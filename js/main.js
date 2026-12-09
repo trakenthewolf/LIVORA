@@ -101,21 +101,22 @@ function initCatalogLinks() {
     if (ml.startsWith('http')) { el.target = '_blank'; el.rel = 'noopener'; }
     else { el.removeAttribute('target'); el.removeAttribute('rel'); }
   });
+  const waNum = (typeof LEVEECEIA_CONFIG !== 'undefined' && LEVEECEIA_CONFIG.whatsapp) ? String(LEVEECEIA_CONFIG.whatsapp).replace(/[^0-9]/g,'') : '';
   const wa = document.getElementById('categoryWhatsApp');
-  if (wa && typeof LEVEECEIA_CONFIG !== 'undefined') {
-    wa.href = `https://wa.me/${LEVEECEIA_CONFIG.whatsapp}?text=${encodeURIComponent('Hola! Quiero consultar por los accesorios de LIVORA')}`;
+  if (wa && waNum) {
+    wa.href = `https://wa.me/${waNum}?text=${encodeURIComponent('Hola! Quiero consultar por los accesorios de LIVORA')}`;
   }
   const wa2 = document.getElementById('categoryWhatsApp2');
-  if (wa2 && typeof LEVEECEIA_CONFIG !== 'undefined') {
-    wa2.href = `https://wa.me/${LEVEECEIA_CONFIG.whatsapp}?text=${encodeURIComponent('Hola! Quiero consultar por los nuevos ingresos de LIVORA')}`;
+  if (wa2 && waNum) {
+    wa2.href = `https://wa.me/${waNum}?text=${encodeURIComponent('Hola! Quiero consultar por los nuevos ingresos de LIVORA')}`;
   }
   const waHome = document.getElementById('homeWhatsApp');
-  if (waHome && typeof LEVEECEIA_CONFIG !== 'undefined') {
-    waHome.href = `https://wa.me/${LEVEECEIA_CONFIG.whatsapp}?text=${encodeURIComponent('Hola! Quiero hacer una consulta sobre los productos LIVORA')}`;
+  if (waHome && waNum) {
+    waHome.href = `https://wa.me/${waNum}?text=${encodeURIComponent('Hola! Quiero hacer una consulta sobre los productos LIVORA')}`;
   }
   const waAmb = document.getElementById('ambassadorsWhatsApp');
-  if (waAmb && typeof LEVEECEIA_CONFIG !== 'undefined') {
-    waAmb.href = `https://wa.me/${LEVEECEIA_CONFIG.whatsapp}?text=${encodeURIComponent('Hola! Quiero ser embajadora de LIVORA')}`;
+  if (waAmb && waNum) {
+    waAmb.href = `https://wa.me/${waNum}?text=${encodeURIComponent('Hola! Quiero ser embajadora de LIVORA')}`;
   }
 }
 
@@ -222,7 +223,7 @@ function applyAdminStoreMode() {
   }
 }
 window.addEventListener('livora:user', () => { applyAdminStoreMode(); syncStoreLinks(); });
-window.addEventListener('livora:config', () => { syncStoreLinks(); });;
+window.addEventListener('livora:config', () => { syncStoreLinks(); initCatalogLinks(); });
 
 
 function syncStoreLinks() {
