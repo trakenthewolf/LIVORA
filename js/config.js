@@ -28,7 +28,7 @@ const LEVEECEIA_CONFIG = {
     if (!res.ok) return;
     const cfg = await res.json();
     Object.assign(LEVEECEIA_CONFIG, cfg);
-    // actualizar links de whatsapp en footer/header renderizados luego? main.js lo maneja
+    window.__LIVORA_CONFIG_LOADED__ = true;
     window.dispatchEvent(new CustomEvent('livora:config', { detail: cfg }));
   } catch (e) { /* modo estático */ }
 })();

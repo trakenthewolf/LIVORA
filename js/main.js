@@ -11,6 +11,17 @@ document.addEventListener('DOMContentLoaded', () => {
   initLazyLoad();
   initCatalogLinks();
   initStoreBanners();
+  // config may load async; re-apply a few times so saved admin settings (WhatsApp/redes) win over defaults
+  syncStoreLinks();
+  [200, 600, 1200, 2500, 5000].forEach(ms => setTimeout(() => { syncStoreLinks(); initCatalogLinks(); }, ms));
+  // if config was already loaded before this listener attached, apply it now
+  if (window.__LIVORA_CONFIG_LOADED__ && window.LEVEECEIA_CONFIG) { syncStoreLinks(); initCatalogLinks(); }
+  window.addEventListener('livora:config', () => {
+    syncStoreLinks();
+    initCatalogLinks();
+    // re-render dynamic product cards so WhatsApp links use saved number
+    if (typeof initProducts === 'function') { try { initProducts(); } catch(e){} }
+  });
 
   if (typeof initScrollAnimations === 'function') initScrollAnimations();
   if (typeof initDarkMode === 'function') initDarkMode();
