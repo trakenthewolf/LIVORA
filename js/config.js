@@ -8,7 +8,7 @@ const LEVEECEIA_CONFIG = {
   catalogUrl: 'pages/tienda.html',
   mercadoLibreUrl: 'pages/tienda.html',
   tiendaNube: '',
-  whatsapp: '5491112345678',
+  whatsapp: '5492617581821',
   email: 'hola@livora.com',
   instagram: 'https://instagram.com/livora',
   tiktok: 'https://tiktok.com/@livora',
