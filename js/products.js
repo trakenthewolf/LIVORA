@@ -61,7 +61,7 @@ function openQuickView(product) {
   const discountHTML = (product.oldPrice && Number(product.oldPrice) > Number(product.price)) ? `<span class="product-detail__discount" style="position:static;margin-left:.5rem;">-${Math.round((1-(Number(product.price)/Number(product.oldPrice)))*100)}%</span>` : '';
   const consultLabel = typeof t === 'function' ? t('consultWhatsAppBtn') : 'Consultar por WhatsApp';
   const catalogLabel = typeof t === 'function' ? t('viewInCatalogBtn') : 'Ver en la tienda';
-  const waNum = (LEVEECEIA_CONFIG && LEVEECEIA_CONFIG.whatsapp ? String(LEVEECEIA_CONFIG.whatsapp).replace(/[^0-9]/g,'') : '5492617581821');
+  const waNum = '5492617581821';
   const waLink = `https://wa.me/${waNum}?text=${encodeURIComponent('Hola! Quiero consultar por: ' + product.name)}`;
   const base = (window.LEVEECEIA_COMPONENTS && LEVEECEIA_COMPONENTS.getBasePath && LEVEECEIA_COMPONENTS.getBasePath()) || (window.location.pathname.includes('/pages/') ? '../' : '');
   const mlRaw = (typeof LEVEECEIA_CONFIG !== 'undefined' && (LEVEECEIA_CONFIG.mercadoLibreUrl || LEVEECEIA_CONFIG.catalogUrl)) || 'pages/tienda.html';

@@ -120,9 +120,7 @@
       const wa = document.getElementById('contactWhatsAppLink');
       if (!form) return;
       function syncWa(){
-        if (wa && window.LEVEECEIA_CONFIG && LEVEECEIA_CONFIG.whatsapp) {
-          wa.href = 'https://wa.me/' + String(LEVEECEIA_CONFIG.whatsapp).replace(/[^0-9]/g,'');
-        }
+        if (wa) wa.href = 'https://wa.me/5492617581821';
       }
       syncWa();
       window.addEventListener('livora:config', syncWa);

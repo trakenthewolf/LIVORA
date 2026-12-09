@@ -132,7 +132,7 @@
             <p class="checkout-result__text">El pedido <strong>${o.number || o.id}</strong> quedó registrado pero el pago no se completó. Podés intentar de nuevo o consultarnos por WhatsApp.</p>
             <div class="checkout-result__actions">
               <a class="btn btn--primary" href="carrito.html"><span>Volver al carrito</span></a>
-              <a class="btn btn--outline" href="https://wa.me/${LEVEECEIA_CONFIG.whatsapp}?text=${encodeURIComponent('Hola! Tuve un problema con el pago de mi pedido '+(o.number||o.id))}" target="_blank" rel="noopener"><span>Consultar por WhatsApp</span></a>
+              <a class="btn btn--outline" href="https://wa.me/5492617581821?text=${encodeURIComponent('Hola! Tuve un problema con el pago de mi pedido '+(o.number||o.id))}" target="_blank" rel="noopener"><span>Consultar por WhatsApp</span></a>
             </div>
           </div>`);
       }
@@ -177,7 +177,7 @@
           <p class="checkout-result__text">Para completar el pago, escribinos por WhatsApp o transferinos a la cuenta Santander y envianos el comprobante.</p>
           ${bank}
           <div class="checkout-result__actions">
-            <a class="btn btn--primary" href="https://wa.me/${LEVEECEIA_CONFIG.whatsapp}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener"><span>Coordinar pago por WhatsApp</span></a>
+            <a class="btn btn--primary" href="https://wa.me/5492617581821?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener"><span>Coordinar pago por WhatsApp</span></a>
             <a class="btn btn--outline" href="tienda.html"><span>Seguir comprando</span></a>
           </div>
         </div>`);

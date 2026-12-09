@@ -27,7 +27,9 @@ const LEVEECEIA_CONFIG = {
     const res = await fetch(base + 'api/config/public', { credentials: 'same-origin', cache: 'no-store' });
     if (!res.ok) return;
     const cfg = await res.json();
+    const fixedWa = LEVEECEIA_CONFIG.whatsapp;
     Object.assign(LEVEECEIA_CONFIG, cfg);
+    LEVEECEIA_CONFIG.whatsapp = fixedWa;
     window.__LIVORA_CONFIG_LOADED__ = true;
     window.dispatchEvent(new CustomEvent('livora:config', { detail: cfg }));
   } catch (e) { /* modo estático */ }

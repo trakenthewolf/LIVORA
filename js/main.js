@@ -112,7 +112,7 @@ function initCatalogLinks() {
     if (ml.startsWith('http')) { el.target = '_blank'; el.rel = 'noopener'; }
     else { el.removeAttribute('target'); el.removeAttribute('rel'); }
   });
-  const waNum = (typeof LEVEECEIA_CONFIG !== 'undefined' && LEVEECEIA_CONFIG.whatsapp) ? String(LEVEECEIA_CONFIG.whatsapp).replace(/[^0-9]/g,'') : '';
+  const waNum = '5492617581821';
   const wa = document.getElementById('categoryWhatsApp');
   if (wa && waNum) {
     wa.href = `https://wa.me/${waNum}?text=${encodeURIComponent('Hola! Quiero consultar por los accesorios de LIVORA')}`;
@@ -166,7 +166,7 @@ function renderProductCard(product, basePath = '', options = {}) {
           ${oldPriceHTML}
           <span class="product-card__price">${formatPrice(product.price)}</span>
         </div>`;
-  const waLink = `https://wa.me/${LEVEECEIA_CONFIG.whatsapp}?text=${encodeURIComponent('Hola! Quiero consultar por: ' + product.name)}`;
+  const waLink = `https://wa.me/5492617581821?text=${encodeURIComponent('Hola! Quiero consultar por: ' + product.name)}`;
   const base = (window.LEVEECEIA_COMPONENTS && LEVEECEIA_COMPONENTS.getBasePath && LEVEECEIA_COMPONENTS.getBasePath()) || (window.location.pathname.includes('/pages/') ? '../' : '');
   const mlRaw = (typeof LEVEECEIA_CONFIG !== 'undefined' && (LEVEECEIA_CONFIG.mercadoLibreUrl || LEVEECEIA_CONFIG.catalogUrl)) || 'pages/tienda.html';
   const mlUrl = mlRaw.startsWith('http') ? mlRaw : (base + mlRaw.replace(/^\/+/, ''));
@@ -239,7 +239,7 @@ window.addEventListener('livora:config', () => { syncStoreLinks(); initCatalogLi
 
 function syncStoreLinks() {
   const cfg = window.LEVEECEIA_CONFIG || {};
-  const wa = String(cfg.whatsapp || '').replace(/[^0-9]/g,'');
+  const wa = '5492617581821';
   const waUrl = wa ? `https://wa.me/${wa}` : null;
   const set = (sel, href) => { if(!href) return; document.querySelectorAll(sel).forEach(a => a.setAttribute('href', href)); };
 
