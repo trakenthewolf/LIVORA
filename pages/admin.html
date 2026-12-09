@@ -9,6 +9,12 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;1,300;1,400&family=Inter:wght@300;400;500;600&family=Playfair+Display:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../css/style.css">
+  <style>
+    /* Admin: show only the selected section */
+    #adminApp .admin-panel{display:none !important;}
+    #adminApp .admin-panel.is-active{display:block !important;}
+    .admin-nav__item{cursor:pointer;}
+  </style>
 </head>
 <body data-page="admin" data-base="../">
   <div id="site-header"></div>
@@ -55,7 +61,7 @@
               <div class="admin-stats" id="adminStats"></div>
 
               <!-- DASHBOARD -->
-              <section class="admin-panel is-active" id="adminTab-dashboard">
+              <section class="admin-panel is-active" id="adminTab-dashboard" data-admin-panel="dashboard">
                 <div class="admin-panel__head">
                   <div>
                     <p class="account-kicker">Vista general</p>
@@ -73,7 +79,7 @@
               </section>
 
               <!-- ORDERS -->
-              <section class="admin-panel" id="adminTab-orders">
+              <section class="admin-panel" id="adminTab-orders" data-admin-panel="orders" style="display:none">
                 <div class="admin-panel__head">
                   <div>
                     <p class="account-kicker">Ventas</p>
@@ -97,7 +103,7 @@
               </section>
 
               <!-- PRODUCTS -->
-              <section class="admin-panel" id="adminTab-products">
+              <section class="admin-panel" id="adminTab-products" data-admin-panel="products" style="display:none">
                 <div class="admin-panel__head">
                   <div>
                     <p class="account-kicker">Catálogo</p>
@@ -178,7 +184,7 @@
               </section>
 
               <!-- BANNERS -->
-              <section class="admin-panel" id="adminTab-banners">
+              <section class="admin-panel" id="adminTab-banners" data-admin-panel="banners" style="display:none">
                 <div class="admin-panel__head">
                   <div>
                     <p class="account-kicker">Marketing / Portada</p>
@@ -199,7 +205,7 @@
               </section>
 
               <!-- CONTENT -->
-              <section class="admin-panel" id="adminTab-content">
+              <section class="admin-panel" id="adminTab-content" data-admin-panel="content" style="display:none">
                 <div class="admin-panel__head">
                   <div>
                     <p class="account-kicker">Sitio</p>
@@ -227,7 +233,7 @@
               </section>
 
               <!-- CONTACT -->
-              <section class="admin-panel" id="adminTab-contact">
+              <section class="admin-panel" id="adminTab-contact" data-admin-panel="contact" style="display:none">
                 <div class="admin-panel__head">
                   <div>
                     <p class="account-kicker">Tienda</p>
@@ -257,7 +263,7 @@
               </section>
 
               <!-- SHIPPING / PAYMENTS -->
-              <section class="admin-panel" id="adminTab-shipping">
+              <section class="admin-panel" id="adminTab-shipping" data-admin-panel="shipping" style="display:none">
                 <div class="admin-panel__head">
                   <div>
                     <p class="account-kicker">Operación</p>
@@ -292,6 +298,32 @@
   </main>
 
   <div id="site-footer"></div>
+  <script>
+  (function(){
+    function goTab(name){
+      var tabs=document.querySelectorAll('[data-admin-tab]');
+      var panels=document.querySelectorAll('[data-admin-panel]');
+      var found=false;
+      panels.forEach(function(p){ if((p.getAttribute('data-admin-panel')||'')===name) found=true; });
+      if(!found) name='dashboard';
+      tabs.forEach(function(t){ var on=t.getAttribute('data-admin-tab')===name; t.classList.toggle('is-active',on); t.setAttribute('aria-selected',on?'true':'false'); t.setAttribute('aria-controls','adminTab-'+name); });
+      panels.forEach(function(p){ var on=(p.getAttribute('data-admin-panel')||'')===name; p.classList.toggle('is-active',on); p.style.display=on?'block':'none'; });
+      try{localStorage.setItem('livora_admin_tab',name);}catch(e){}
+      var main=document.querySelector('.admin-main'); if(main && window.__adminTabInitDone) main.scrollIntoView({behavior:'smooth',block:'start'});
+      window.__adminTabInitDone = true;
+    }
+    document.addEventListener('click', function(e){
+      var t=e.target.closest('[data-admin-tab]');
+      if(t){ e.preventDefault(); var n=t.getAttribute('data-admin-tab'); location.hash=n; goTab(n); return; }
+      var g=e.target.closest('[data-go-tab]');
+      if(g){ var n2=g.getAttribute('data-go-tab'); if(n2){ e.preventDefault(); location.hash=n2; goTab(n2); } }
+    });
+    window.addEventListener('hashchange', function(){ var h=(location.hash||'').replace('#',''); if(h) goTab(h); });
+    if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', function(){ goTab((location.hash||'').replace('#','') || (function(){try{return localStorage.getItem('livora_admin_tab')||'dashboard';}catch(e){return 'dashboard';}})()); });
+    else goTab((location.hash||'').replace('#','') || (function(){try{return localStorage.getItem('livora_admin_tab')||'dashboard';}catch(e){return 'dashboard';}})());
+    window.__adminGoTab = goTab;
+  })();
+  </script>
   <script src="../js/config.js"></script>
   <script src="../js/components.js"></script>
   <script src="../js/cart.js"></script>

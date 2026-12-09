@@ -46,22 +46,33 @@
 
   // ---- Tabs ----
   const tabs = Array.from(document.querySelectorAll('[data-admin-tab]'));
-  const panels = Array.from(document.querySelectorAll('.admin-panel'));
+  const panels = Array.from(document.querySelectorAll('[data-admin-panel], .admin-panel'));
   function goTab(name, opts = {}){
-    const exists = panels.some(p => p.id === `adminTab-${name}`);
+    const exists = panels.some(p => (p.dataset.adminPanel || p.id.replace('adminTab-','')) === name);
     const target = exists ? name : 'dashboard';
-    tabs.forEach(t=>t.classList.toggle('is-active', t.dataset.adminTab === target));
-    panels.forEach(p=>p.classList.toggle('is-active', p.id === `adminTab-${target}`));
+    tabs.forEach(t=>{
+      const on = t.dataset.adminTab === target;
+      t.classList.toggle('is-active', on);
+      t.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    panels.forEach(p=>{
+      const key = p.dataset.adminPanel || p.id.replace('adminTab-','');
+      const on = key === target;
+      p.classList.toggle('is-active', on);
+      p.style.display = on ? 'block' : 'none';
+    });
     try { localStorage.setItem('livora_admin_tab', target); } catch(e){}
     if(opts.scroll !== false){
       const main = document.querySelector('.admin-main');
       if(main) main.scrollIntoView({behavior:'smooth', block:'start'});
     }
   }
-  tabs.forEach(t => t.addEventListener('click', (e) => { e.preventDefault(); location.hash = t.dataset.adminTab; goTab(t.dataset.adminTab); }));
-  document.querySelectorAll('[data-go-tab]').forEach(b=> b.addEventListener('click', (e)=>{ e.preventDefault(); location.hash = b.dataset.goTab; goTab(b.dataset.goTab); if(b.dataset.goTab==='products') openProductForm(); }));
+  tabs.forEach(t => t.addEventListener('click', (e) => { e.preventDefault(); const name=t.dataset.adminTab; location.hash = name; goTab(name); }));
+  document.querySelectorAll('[data-go-tab]').forEach(b=> b.addEventListener('click', (e)=>{ e.preventDefault(); const name=b.dataset.goTab; location.hash = name; goTab(name); if(name==='products') openProductForm(); }));
   window.addEventListener('hashchange', ()=>{ const h=(location.hash||'').replace('#',''); if(h) goTab(h, {scroll:false}); });
   window.LivoraAdmin = { goTab };
+  // apply immediately so sections are separated even before data loads
+  goTab(((location.hash||'').replace('#','')) || (function(){ try{return localStorage.getItem('livora_admin_tab')||'dashboard';}catch(e){return 'dashboard';} })(), {scroll:false});
 
   // ---- Shared upload helper ----
   async function uploadFiles(fileList){
