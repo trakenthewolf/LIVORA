@@ -227,17 +227,41 @@ window.addEventListener('livora:config', () => { syncStoreLinks(); });;
 
 function syncStoreLinks() {
   const cfg = window.LEVEECEIA_CONFIG || {};
-  const wa = (cfg.whatsapp || '').replace(/[^0-9]/g,'');
+  const wa = String(cfg.whatsapp || '').replace(/[^0-9]/g,'');
   const waUrl = wa ? `https://wa.me/${wa}` : null;
   const set = (sel, href) => { if(!href) return; document.querySelectorAll(sel).forEach(a => a.setAttribute('href', href)); };
-  if (waUrl) {
-    set('[data-social="whatsapp"]', waUrl);
-    set('a[href*="wa.me/5491112345678"]', waUrl);
-  }
+
+  // Social buttons/icons (footer, contact, anywhere tagged)
+  if (waUrl) set('[data-social="whatsapp"]', waUrl);
   if (cfg.instagram) set('[data-social="instagram"]', cfg.instagram);
   if (cfg.tiktok) set('[data-social="tiktok"]', cfg.tiktok);
   if (cfg.facebook) set('[data-social="facebook"]', cfg.facebook);
-  // contact page info
+
+  // Update ALL WhatsApp links/buttons across the site (preserve ?text= message)
+  if (waUrl) {
+    document.querySelectorAll('a[href*="wa.me/"]').forEach(a => {
+      try {
+        const url = new URL(a.getAttribute('href'), window.location.origin);
+        const text = url.searchParams.get('text');
+        a.setAttribute('href', waUrl + (text ? `?text=${encodeURIComponent(text)}` : ''));
+      } catch (e) {
+        a.setAttribute('href', waUrl);
+      }
+    });
+  }
+
+  // Update Instagram links that may be hardcoded (non-social-tagged)
+  if (cfg.instagram) {
+    document.querySelectorAll('a[href*="instagram.com/"]').forEach(a => {
+      // don't touch post/image links if they point to a specific post; only profile-like links
+      const href = a.getAttribute('href') || '';
+      if (/instagram\.com\/(livora|leveshop|p\/|reel\/)?[^\/]*\/?$/.test(href) || a.dataset.social === 'instagram' || href.includes('instagram.com/livora')) {
+        a.setAttribute('href', cfg.instagram);
+      }
+    });
+  }
+
+  // Contact page info
   const waText = document.querySelector('[data-store-whatsapp-text]');
   if (waText && wa) waText.textContent = '+' + wa.replace(/^54/,'54 ');
   const emailEl = document.querySelector('[data-store-email]');
