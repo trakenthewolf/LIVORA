@@ -3,10 +3,14 @@
   if(!authBox) return;
   const panel = document.getElementById('accountPanel');
   const verifyBox = document.getElementById('accountVerify');
+  const resetBox = document.getElementById('resetBox');
   const loginForm = document.getElementById('loginForm');
   const registerForm = document.getElementById('registerForm');
+  const forgotForm = document.getElementById('forgotForm');
   const loginError = document.getElementById('loginError');
   const registerError = document.getElementById('registerError');
+  const forgotError = document.getElementById('forgotError');
+  const forgotSuccess = document.getElementById('forgotSuccess');
   const logoutBtn = document.getElementById('logoutBtn');
   const logoutBtnVerify = document.getElementById('logoutBtnVerify');
   const adminLink = document.getElementById('adminLink');
@@ -17,6 +21,15 @@
   const resendHint = document.getElementById('resendHint');
   const devVerifyLinkWrap = document.getElementById('devVerifyLinkWrap');
   const devVerifyLink = document.getElementById('devVerifyLink');
+
+  const showForgotBtn = document.getElementById('showForgotBtn');
+  const backToLoginBtn = document.getElementById('backToLoginBtn');
+  const resetForm = document.getElementById('resetForm');
+  const resetError = document.getElementById('resetError');
+  const resetSuccess = document.getElementById('resetSuccess');
+  const resetBackBtn = document.getElementById('resetBackBtn');
+  const devResetLinkWrap = document.getElementById('devResetLinkWrap');
+  const devResetLink = document.getElementById('devResetLink');
 
   let currentUser = null;
   let pendingAvatarDataUrl = null;
@@ -35,8 +48,26 @@
       const tab = btn.getAttribute('data-auth-tab');
       loginForm.style.display = tab === 'login' ? '' : 'none';
       registerForm.style.display = tab === 'register' ? '' : 'none';
+      if (forgotForm) forgotForm.style.display = 'none';
       clearError(loginError); clearError(registerError);
+      clearError(forgotError); clearSuccess(forgotSuccess);
     });
+  });
+
+  if (showForgotBtn) showForgotBtn.addEventListener('click', ()=>{
+    loginForm.style.display = 'none';
+    registerForm.style.display = 'none';
+    if (forgotForm) forgotForm.style.display = '';
+    clearError(loginError); clearError(forgotError); clearSuccess(forgotSuccess);
+    const em = document.getElementById('forgotEmail');
+    const loginEmail = loginForm && loginForm.querySelector('[name="email"]');
+    if (em && loginEmail && loginEmail.value && !em.value) em.value = loginEmail.value;
+  });
+  if (backToLoginBtn) backToLoginBtn.addEventListener('click', ()=>{
+    if (forgotForm) forgotForm.style.display = 'none';
+    registerForm.style.display = 'none';
+    loginForm.style.display = '';
+    clearError(forgotError); clearSuccess(forgotSuccess);
   });
 
   function statusLabel(s){
@@ -47,7 +78,11 @@
   function setLoggedOutUI(){
     panel.style.display = 'none';
     verifyBox.style.display = 'none';
+    if (resetBox) resetBox.style.display = 'none';
     authBox.style.display = '';
+    if (loginForm) loginForm.style.display = '';
+    if (registerForm) registerForm.style.display = 'none';
+    if (forgotForm) forgotForm.style.display = 'none';
   }
 
   function showVerifyUI(user, opts = {}){
@@ -184,6 +219,23 @@
       const data = await LivoraStore.api('../api/auth/login', { method:'POST', body: JSON.stringify(Object.fromEntries(fd.entries())) });
       routeUser(data.user);
     } catch(err){ showError(loginError, err.message); }
+  });
+
+  // Forgot password
+  if (forgotForm) forgotForm.addEventListener('submit', async (e)=>{
+    e.preventDefault(); clearError(forgotError); clearSuccess(forgotSuccess);
+    if (devResetLinkWrap) devResetLinkWrap.style.display = 'none';
+    const fd = new FormData(forgotForm);
+    const email = String((fd.get('email') || '')).trim().toLowerCase();
+    const submitBtn = forgotForm.querySelector('button[type="submit"]');
+    const original = submitBtn ? submitBtn.innerHTML : null;
+    if (submitBtn) { submitBtn.disabled = true; submitBtn.innerHTML = '<span>Enviando...</span>'; }
+    try{
+      const data = await LivoraStore.api('../api/auth/forgot-password', { method:'POST', body: JSON.stringify({ email }) });
+      showSuccess(forgotSuccess, data.message || 'Si el email está registrado, te enviamos un enlace para restablecer tu contraseña.');
+      if (data.devResetLink && devResetLink && devResetLinkWrap) { devResetLink.href = data.devResetLink; devResetLinkWrap.style.display = 'block'; }
+    } catch(err){ showError(forgotError, err.message); }
+    finally { if (submitBtn) { submitBtn.disabled = false; submitBtn.innerHTML = original; } }
   });
 
   // Register
@@ -332,9 +384,61 @@
     }
   }
 
+  function showResetUI(token){
+    authBox.style.display = 'none';
+    panel.style.display = 'none';
+    verifyBox.style.display = 'none';
+    if (resetBox) resetBox.style.display = '';
+    clearError(resetError); clearSuccess(resetSuccess);
+    if (resetForm) resetForm.dataset.token = token || '';
+  }
+
+  async function handleResetTokenFromUrl(){
+    const params = new URLSearchParams(location.search);
+    const token = params.get('reset');
+    if(!token) return false;
+    // keep URL clean? we'll clean after submit; but also clean now to avoid re-render loops on refresh? keep it so user can reload? better clean and store
+    const clean = location.pathname;
+    window.history.replaceState({}, '', clean + '?resetToken=' + encodeURIComponent(token));
+    // store in form
+    showResetUI(token);
+    // also replace back to clean display but keep token in memory
+    window.history.replaceState({}, '', clean);
+    return true;
+  }
+
+  if (resetForm) resetForm.addEventListener('submit', async (e)=>{
+    e.preventDefault(); clearError(resetError); clearSuccess(resetSuccess);
+    const token = resetForm.dataset.token || '';
+    const password = (document.getElementById('resetPassword')?.value || '');
+    const password2 = (document.getElementById('resetPassword2')?.value || '');
+    if (!token) { showError(resetError, 'El enlace de recuperación no es válido. Pedí uno nuevo.'); return; }
+    if (password.length < 6) { showError(resetError, 'La contraseña debe tener al menos 6 caracteres.'); return; }
+    if (password !== password2) { showError(resetError, 'Las contraseñas no coinciden.'); return; }
+    const submitBtn = resetForm.querySelector('button[type="submit"]');
+    const original = submitBtn ? submitBtn.innerHTML : null;
+    if (submitBtn) { submitBtn.disabled = true; submitBtn.innerHTML = '<span>Guardando...</span>'; }
+    try{
+      const data = await LivoraStore.api('../api/auth/reset-password', { method:'POST', body: JSON.stringify({ token, password, password2 }) });
+      showSuccess(resetSuccess, data.message || 'Tu contraseña fue actualizada.');
+      resetForm.reset();
+      resetForm.dataset.token = '';
+      // backend logs the user in
+      const me = await LivoraStore.getMe();
+      if (me) { setTimeout(()=> routeUser(me), 600); }
+    } catch(err){ showError(resetError, err.message); }
+    finally { if (submitBtn) { submitBtn.disabled = false; submitBtn.innerHTML = original; } }
+  });
+
+  if (resetBackBtn) resetBackBtn.addEventListener('click', ()=>{
+    setLoggedOutUI();
+  });
+
   (async ()=>{
     const params = new URLSearchParams(location.search);
     const reason = params.get('reason');
+    const didReset = await handleResetTokenFromUrl();
+    if (didReset) return;
     const didVerify = await handleVerifyTokenFromUrl();
     if (didVerify) return;
     const user = await LivoraStore.getMe();

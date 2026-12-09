@@ -94,4 +94,26 @@ function verificationEmail({ name, link }) {
   return { subject, text, html };
 }
 
-module.exports = { sendEmail, verificationEmail };
+function passwordResetEmail({ name, link }) {
+  const safeName = String(name || '').split(' ')[0] || 'Hola';
+  const subject = `Restablecé tu contraseña - ${STORE_NAME}`;
+  const text = `Hola ${safeName},\n\nRecibimos un pedido para restablecer la contraseña de tu cuenta en ${STORE_NAME}.\n\nUsá este enlace:\n${link}\n\nEste enlace vence en 60 minutos. Si no fuiste vos, podés ignorar este mensaje.`;
+  const html = `
+  <div style="margin:0;padding:32px 16px;background:#FBF8F5;font-family:Arial,sans-serif;color:#3d2f2c;">
+    <div style="max-width:560px;margin:0 auto;background:#ffffff;border:1px solid #eadfd8;padding:32px;">
+      <p style="margin:0 0 8px;font-size:12px;letter-spacing:2px;text-transform:uppercase;color:#B89A72;">${STORE_NAME}</p>
+      <h1 style="margin:0 0 16px;font-size:28px;line-height:1.2;color:#5B1824;font-weight:500;">Restablecé tu contraseña</h1>
+      <p style="margin:0 0 20px;font-size:15px;line-height:1.8;">Hola ${safeName}, recibimos un pedido para restablecer la contraseña de tu cuenta en ${STORE_NAME}.</p>
+      <div style="margin:28px 0;text-align:center;">
+        <a href="${link}" style="display:inline-block;background:#5B1824;color:#ffffff;text-decoration:none;padding:14px 28px;font-size:13px;letter-spacing:1px;text-transform:uppercase;">Crear nueva contraseña</a>
+      </div>
+      <p style="margin:0 0 12px;font-size:13px;line-height:1.8;color:#6a5f5b;">O copiá y pegá este enlace en tu navegador:</p>
+      <p style="margin:0 0 20px;font-size:12px;line-height:1.7;word-break:break-all;color:#7a6f6c;">${link}</p>
+      <p style="margin:0 0 8px;font-size:14px;line-height:1.8;color:#6a5f5b;">Este enlace vence en <strong>60 minutos</strong>.</p>
+      <p style="margin:0;font-size:13px;line-height:1.8;color:#7a6f6c;">Si no pediste esto, podés ignorar este mensaje. Tu contraseña no va a cambiar.</p>
+    </div>
+  </div>`;
+  return { subject, text, html };
+}
+
+module.exports = { sendEmail, verificationEmail, passwordResetEmail };

@@ -212,7 +212,7 @@ const server = http.createServer(async (req, res) => {
       if (!acceptedTerms) return badRequest(res, 'Tenés que aceptar los términos para crear la cuenta');
 
       const db = dbm.readDb();
-      if (db.users.find(u => (u.email||'').toLowerCase() === email)) return badRequest(res, 'Ya existe una cuenta con ese email');
+      if (db.users.find(u => (u.email||'').toLowerCase() === email)) return badRequest(res, 'Ya existe una cuenta con ese email. Si es tuya, iniciá sesión o usá "¿Olvidaste tu contraseña?".');
 
       const user = {
         id: dbm.uid('usr_'),
@@ -328,7 +328,74 @@ const server = http.createServer(async (req, res) => {
       return json(res, 200, { ok: true, devVerifyLink: ((!process.env.RESEND_API_KEY && !process.env.BREVO_API_KEY) ? link : undefined) });
     }
 
-    // (Google login eliminado a pedido)
+    // ---------- PASSWORD RESET ----------
+    if (method === 'POST' && p === '/api/auth/forgot-password') {
+      const body = await readJson(req);
+      const email = String(body.email || '').trim().toLowerCase();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return badRequest(res, 'Ingresá un email válido');
+
+      const emailConfigured = !!(process.env.RESEND_API_KEY || process.env.BREVO_API_KEY);
+      let userEmail, userName, token, shouldSend = false;
+      dbm.update(db => {
+        const user = db.users.find(u => (u.email || '').toLowerCase() === email);
+        if (!user) return; // silent
+        const last = user.resetTokenSentAt ? new Date(user.resetTokenSentAt).getTime() : 0;
+        if (Date.now() - last < 60 * 1000) { shouldSend = false; return; }
+        token = auth.setPasswordResetToken(user, 60);
+        user.updatedAt = dbm.now();
+        userEmail = user.email; userName = user.name;
+        shouldSend = true;
+      });
+
+      // Always respond the same way to avoid leaking which emails exist.
+      if (shouldSend && userEmail) {
+        const base = (BASE_URL || (`http://${HOST}:${PORT}`)).replace(/\/$/, '');
+        const link = `${base}/pages/cuenta.html?reset=${encodeURIComponent(token)}`;
+        try {
+          const mail = mailer.passwordResetEmail({ name: userName, link });
+          await mailer.sendEmail({ to: userEmail, subject: mail.subject, html: mail.html, text: mail.text });
+        } catch (err) {
+          console.error('[forgot-password] email send failed:', err.message);
+          return json(res, 502, { error: `No se pudo enviar el email de recuperación. ${(err && err.message) || ''}`.trim() });
+        }
+        return json(res, 200, { ok: true, message: 'Si el email está registrado, te enviamos un enlace para restablecer tu contraseña.', devResetLink: (!emailConfigured ? link : undefined) });
+      }
+
+      // Either not found or rate-limited: still respond generically
+      return json(res, 200, { ok: true, message: 'Si el email está registrado, te enviamos un enlace para restablecer tu contraseña.' });
+    }
+
+    if (method === 'POST' && p === '/api/auth/reset-password') {
+      const body = await readJson(req);
+      const token = String(body.token || '').trim();
+      const password = String(body.password || '');
+      const password2 = String(body.password2 || body.passwordConfirm || '');
+      if (!token) return badRequest(res, 'Falta el enlace de recuperación');
+      if (password.length < 6) return badRequest(res, 'La contraseña debe tener al menos 6 caracteres');
+      if (password !== password2) return badRequest(res, 'Las contraseñas no coinciden');
+
+      let result = null, userId = null;
+      dbm.update(db => {
+        const user = db.users.find(u => u.resetTokenHash && auth.hashToken(token) === u.resetTokenHash);
+        if (!user) { result = { ok: false, reason: 'El enlace de recuperación no es válido o ya fue usado. Pedí uno nuevo.' }; return; }
+        result = auth.verifyPasswordResetToken(user, token);
+        if (!result.ok) return;
+        user.passwordHash = auth.hashPassword(password);
+        // Owning the mailbox proves email ownership.
+        if (!user.emailVerified) { user.emailVerified = true; user.verifiedAt = dbm.now(); }
+        user.updatedAt = dbm.now();
+        userId = user.id;
+      });
+      if (!result || !result.ok) return badRequest(res, result && result.reason ? result.reason : 'No se pudo restablecer la contraseña');
+
+      // Invalidate old sessions for safety, then create a fresh one
+      dbm.update(db => { db.sessions = (db.sessions || []).filter(s => s.userId !== userId); });
+      const session = auth.createSession(userId);
+      setSessionCookie(res, session.token);
+      const db = dbm.readDb();
+      const user = db.users.find(u => u.id === userId);
+      return json(res, 200, { ok: true, user: auth.sanitizeUser(user), message: 'Tu contraseña fue actualizada.' });
+    }
 
     if (method === 'POST' && p === '/api/auth/logout') {
       const token = auth.getTokenFromReq(req);

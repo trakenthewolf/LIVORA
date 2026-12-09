@@ -75,6 +75,29 @@ function verifyTokenForUser(user, token) {
   return { ok: true };
 }
 
+function setPasswordResetToken(user, minutes = 60) {
+  const token = crypto.randomBytes(32).toString('hex');
+  user.resetTokenHash = hashToken(token);
+  user.resetTokenExpiresAt = new Date(Date.now() + minutes * 60 * 1000).toISOString();
+  user.resetTokenSentAt = new Date().toISOString();
+  return token;
+}
+
+function verifyPasswordResetToken(user, token) {
+  if (!user || !user.resetTokenHash || !user.resetTokenExpiresAt) {
+    return { ok: false, reason: 'El enlace de recuperación no es válido o ya fue usado. Pedí uno nuevo.' };
+  }
+  if (new Date(user.resetTokenExpiresAt).getTime() < Date.now()) {
+    return { ok: false, reason: 'El enlace de recuperación venció. Pedí uno nuevo.' };
+  }
+  const ok = hashToken(token) === user.resetTokenHash;
+  if (!ok) return { ok: false, reason: 'El enlace de recuperación no es válido. Pedí uno nuevo.' };
+  user.resetTokenHash = null;
+  user.resetTokenExpiresAt = null;
+  user.resetTokenSentAt = null;
+  return { ok: true };
+}
+
 function createSession(userId) {
   const token = crypto.randomBytes(32).toString('hex');
   const session = {
@@ -155,5 +178,6 @@ module.exports = {
   hashPassword, verifyPassword, sanitizeUser,
   createSession, getSession, destroySession,
   parseCookies, getTokenFromReq, getAuth, requireAuth, requireAdmin,
-  isProfileComplete, hasShippingData, setVerificationToken, verifyTokenForUser, hashToken
+  isProfileComplete, hasShippingData, setVerificationToken, verifyTokenForUser, hashToken,
+  setPasswordResetToken, verifyPasswordResetToken
 };

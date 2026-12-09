@@ -34,6 +34,17 @@
               <label class="form-field"><span>Contraseña</span><input type="password" name="password" required class="form-input" minlength="6" autocomplete="current-password"></label>
               <p class="form-error" id="loginError" style="display:none"></p>
               <button type="submit" class="btn btn--primary" style="width:100%"><span>Iniciar sesión</span></button>
+              <button type="button" class="account-link-btn" id="showForgotBtn" style="margin-top:.75rem;">¿Olvidaste tu contraseña?</button>
+            </form>
+
+            <form id="forgotForm" class="account-form" style="display:none">
+              <p class="account-form__hint" style="margin-top:0;">Ingresá tu email y te vamos a enviar un enlace para crear una nueva contraseña.</p>
+              <label class="form-field"><span>Email</span><input type="email" name="email" id="forgotEmail" required class="form-input" autocomplete="email" placeholder="tuemail@gmail.com"></label>
+              <p class="form-error" id="forgotError" style="display:none"></p>
+              <p class="form-success" id="forgotSuccess" style="display:none"></p>
+              <button type="submit" class="btn btn--primary" style="width:100%"><span>Enviar enlace</span></button>
+              <button type="button" class="account-link-btn" id="backToLoginBtn" style="margin-top:.75rem;">Volver a iniciar sesión</button>
+              <p class="account-form__hint" id="devResetLinkWrap" style="display:none">Modo prueba: <a id="devResetLink" href="#">Restablecer contraseña</a></p>
             </form>
 
             <form id="registerForm" class="account-form" style="display:none">
@@ -66,6 +77,25 @@
             </div>
             <p class="account-form__hint" id="resendHint"></p>
             <p class="account-form__hint" id="devVerifyLinkWrap" style="display:none">Modo prueba (sin email configurado): <a id="devVerifyLink" href="#" target="_self">Activar mi cuenta</a></p>
+          </div>
+        </div>
+
+        <!-- Password reset (from email link) -->
+        <div class="account-verify" id="resetBox" style="display:none">
+          <div class="account-verify__card">
+            <p class="account-panel__eyebrow">Recuperar contraseña</p>
+            <h2 class="account-section__title">Crear nueva contraseña</h2>
+            <p class="account-verify__text" id="resetText">Elegí una nueva contraseña para tu cuenta.</p>
+            <form id="resetForm" class="account-form">
+              <label class="form-field"><span>Nueva contraseña *</span><input type="password" name="password" id="resetPassword" required class="form-input" minlength="6" autocomplete="new-password" placeholder="Mínimo 6 caracteres"></label>
+              <label class="form-field"><span>Repetir contraseña *</span><input type="password" name="password2" id="resetPassword2" required class="form-input" minlength="6" autocomplete="new-password" placeholder="Repetí tu contraseña"></label>
+              <p class="form-error" id="resetError" style="display:none"></p>
+              <p class="form-success" id="resetSuccess" style="display:none"></p>
+              <button type="submit" class="btn btn--primary" style="width:100%"><span>Guardar nueva contraseña</span></button>
+            </form>
+            <div class="account-verify__actions">
+              <button class="account-link-btn" id="resetBackBtn" type="button">Volver a iniciar sesión</button>
+            </div>
           </div>
         </div>
 
