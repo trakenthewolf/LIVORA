@@ -202,8 +202,11 @@ const server = http.createServer(async (req, res) => {
       const password2 = String(body.password2 || body.passwordConfirm || '');
       const acceptedTerms = !!body.acceptedTerms;
 
+      const allowedEmailDomains = new Set(['gmail.com','googlemail.com','hotmail.com','hotmail.es','hotmail.com.ar','hotmail.com.mx','outlook.com','outlook.es','outlook.com.ar','outlook.com.mx','live.com','live.com.ar','live.com.mx','yahoo.com','yahoo.com.ar','yahoo.es','yahoo.com.mx','icloud.com','me.com','mac.com','proton.me','protonmail.com']);
+      const emailDomain = email.split('@')[1] || '';
       if (name.length < 2) return badRequest(res, 'Ingresá tu nombre de usuario');
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return badRequest(res, 'Email inválido');
+      if (!allowedEmailDomains.has(emailDomain)) return badRequest(res, 'Usá un email válido (Gmail, Hotmail, Outlook, Yahoo, iCloud, etc.)');
       if (password.length < 6) return badRequest(res, 'La contraseña debe tener al menos 6 caracteres');
       if (password !== password2) return badRequest(res, 'Las contraseñas no coinciden');
       if (!acceptedTerms) return badRequest(res, 'Tenés que aceptar los términos para crear la cuenta');

@@ -172,6 +172,11 @@
     const fd = new FormData(registerForm);
     const payload = Object.fromEntries(fd.entries());
     payload.acceptedTerms = !!fd.get('acceptedTerms');
+    const allowedDomains = new Set(['gmail.com','googlemail.com','hotmail.com','hotmail.es','hotmail.com.ar','hotmail.com.mx','outlook.com','outlook.es','outlook.com.ar','outlook.com.mx','live.com','live.com.ar','live.com.mx','yahoo.com','yahoo.com.ar','yahoo.es','yahoo.com.mx','icloud.com','me.com','mac.com','proton.me','protonmail.com']);
+    const email = String(payload.email || '').trim().toLowerCase();
+    const domain = email.split('@')[1] || '';
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { showError(registerError, 'Ingresá un email válido.'); return; }
+    if (!allowedDomains.has(domain)) { showError(registerError, 'Usá un email válido (Gmail, Hotmail, Outlook, Yahoo, iCloud, etc.).'); return; }
     if (payload.password !== payload.password2) { showError(registerError, 'Las contraseñas no coinciden.'); return; }
     try{
       const data = await LivoraStore.api('../api/auth/register', { method:'POST', body: JSON.stringify(payload) });
