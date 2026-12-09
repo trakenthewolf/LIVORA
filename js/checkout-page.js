@@ -225,7 +225,7 @@
         postalCode: fd.get('postalCode'),
         notes: fd.get('notes')
       },
-      items: cart.map(i => ({ productId: i.productId, quantity: i.quantity, size: i.size || '', color: i.color || '' }))
+      items: cart.map(i => ({ productId: i.productId || i.id, quantity: i.quantity, size: i.size || '', color: i.color || '' }))
     };
 
     try {
