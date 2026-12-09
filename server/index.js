@@ -5,6 +5,7 @@ const crypto = require('crypto');
 const { PORT, HOST, BASE_URL, UPLOADS_DIR, ADMIN_EMAIL, ADMIN_PASSWORD, MP_ACCESS_TOKEN } = require('./config');
 const dbm = require('./db');
 const auth = require('./auth');
+const mailer = require('./mailer');
 const { json, badRequest, notFound, readJson, readBody, parseUrl, match, serveFile, parseMultipart, safeFilename, slugify } = require('./utils');
 
 const ROOT = path.join(__dirname, '..');
