@@ -822,6 +822,9 @@ const server = http.createServer(async (req, res) => {
       const province = String(customer.province || fullUser.province || '').trim();
       const postalCode = String(customer.postalCode || fullUser.postalCode || '').trim();
       const notes = String(customer.notes || '').trim();
+      const paymentMethod = String(body.paymentMethod || 'mercadopago').trim().toLowerCase();
+      const allowedMethods = ['mercadopago','card','transfer'];
+      if (!allowedMethods.includes(paymentMethod)) return badRequest(res, 'Método de pago inválido');
       const itemsIn = Array.isArray(body.items) ? body.items : [];
       if (!name || !email || !phone || !address || !city || !province) return badRequest(res, 'Completá los datos de contacto y envío');
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return badRequest(res, 'Email inválido');
@@ -855,7 +858,7 @@ const server = http.createServer(async (req, res) => {
         items: orderItems,
         subtotal, shippingCost, total,
         status: 'pendiente',
-        payment: { method: 'mercadopago', status: 'pending', preferenceId: null, initPoint: null, mpPaymentId: null },
+        payment: { method: paymentMethod, status: 'pending', preferenceId: null, initPoint: null, mpPaymentId: null, proofUrl: null },
         createdAt: dbm.now(),
         updatedAt: dbm.now()
       };
@@ -868,21 +871,23 @@ const server = http.createServer(async (req, res) => {
       db.orders.push(order);
       dbm.writeDb(db);
 
-      // Mercado Pago
-      try {
-        const pref = await createMercadoPagoPreference(order, settings, url);
-        if (pref) {
-          dbm.update(d => {
-            const o = d.orders.find(x => x.id === order.id);
-            if (o) { o.payment.preferenceId = pref.id; o.payment.initPoint = pref.init_point; o.updatedAt = dbm.now(); }
-          });
-          order.payment.preferenceId = pref.id;
-          order.payment.initPoint = pref.init_point;
+      // Mercado Pago (for mercadopago/card). Transfer is handled manually with proof upload.
+      if (paymentMethod === 'mercadopago' || paymentMethod === 'card') {
+        try {
+          const pref = await createMercadoPagoPreference(order, settings, url);
+          if (pref) {
+            dbm.update(d => {
+              const o = d.orders.find(x => x.id === order.id);
+              if (o) { o.payment.preferenceId = pref.id; o.payment.initPoint = pref.init_point; o.updatedAt = dbm.now(); }
+            });
+            order.payment.preferenceId = pref.id;
+            order.payment.initPoint = pref.init_point;
+          }
+        } catch (e) {
+          console.error('[MP] preference error:', e.message);
+          // keep order as pending; manual coordination fallback
+          order.payment.error = e.message;
         }
-      } catch (e) {
-        console.error('[MP] preference error:', e.message);
-        // keep order as pending; manual coordination fallback
-        order.payment.error = e.message;
       }
 
       return json(res, 201, { order });
@@ -904,6 +909,49 @@ const server = http.createServer(async (req, res) => {
       const db = dbm.readDb();
       const orders = db.orders.filter(o => o.userId === a.user.id).sort((a,b)=> (a.createdAt < b.createdAt ? 1 : -1));
       return json(res, 200, { orders });
+    }
+
+    // ---------- ORDER TRANSFER PROOF ----------
+    {
+      const m = match(p, '/api/orders/:id/proof');
+      if (method === 'POST' && m) {
+        const a = auth.optionalAuth(req); // allow guest orders
+        const id = m.id;
+        const body = await readJson(req);
+        const dataUrl = String(body.dataUrl || '');
+        const dm = dataUrl.match(/^data:([^;]+);base64,(.+)$/);
+        if (!dm) return badRequest(res, 'Comprobante inválido');
+        const mime = (dm[1] || '').toLowerCase();
+        const allowed = { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp', 'image/gif': '.gif', 'application/pdf': '.pdf' };
+        const ext = allowed[mime];
+        if (!ext) return badRequest(res, 'Formato no permitido. Usá imagen o PDF.');
+        const buf = Buffer.from(dm[2], 'base64');
+        if (!buf.length || buf.length > 6 * 1024 * 1024) return badRequest(res, 'El comprobante es muy pesado (máx 6 MB).');
+        fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+        const name = `proof_${id}_${Date.now()}${ext}`;
+        const dest = path.join(UPLOADS_DIR, name);
+        fs.writeFileSync(dest, buf);
+        const proofUrl = `/assets/images/uploads/${name}`;
+        let order; let forbidden = false;
+        dbm.update(db => {
+          order = db.orders.find(o => o.id === id);
+          if (!order) return;
+          if (order.userId) {
+            const isOwner = a && a.user && a.user.id === order.userId;
+            const isAdmin = a && a.user && a.user.role === 'admin';
+            if (!isOwner && !isAdmin) { forbidden = true; order = null; return; }
+          }
+          if (!order.payment) order.payment = {};
+          order.payment.proofUrl = proofUrl;
+          order.payment.proofName = String(body.name || name).slice(0, 120);
+          order.payment.proofUploadedAt = dbm.now();
+          order.payment.status = 'proof_uploaded';
+          order.updatedAt = dbm.now();
+        });
+        if (forbidden) return json(res, 403, { error: 'No autorizado' });
+        if (!order) return notFound(res, 'Pedido no encontrado');
+        return json(res, 200, { ok: true, proofUrl });
+      }
     }
 
     // ---------- PAYMENTS WEBHOOK ----------

@@ -327,8 +327,9 @@
   function paymentLabel(o){
     const m = (o.payment && o.payment.method) || '';
     const s = (o.payment && o.payment.status) || '';
-    const method = ({mercadopago:'Mercado Pago',transferencia:'Transferencia',efectivo:'Efectivo'})[m] || m || '-';
-    return s ? `${method} · ${s}` : method;
+    const method = ({mercadopago:'Mercado Pago',transferencia:'Transferencia',transfer:'Transferencia',efectivo:'Efectivo',card:'Tarjeta (débito/crédito)'})[m] || m || '-';
+    const extra = (m === 'transfer' && o.payment && o.payment.proofUrl) ? ' · comprobante adjunto' : '';
+    return (s ? `${method} · ${s}` : method) + extra;
   }
 
   function renderOrders(){
@@ -449,6 +450,7 @@
           <p>Envío: <strong>${money(o.shippingCost)}</strong></p>
           <p>Total: <strong>${money(o.total)}</strong></p>
           <p>Pago: ${escapeHtml(paymentLabel(o))}</p>
+          ${o.payment && o.payment.proofUrl ? `<p>Comprobante: <a href=\"${escapeHtml(o.payment.proofUrl)}\" target=\"_blank\" rel=\"noopener\" style=\"text-decoration:underline;\">Ver comprobante</a></p>` : ''}
           ${o.payment?.mpPaymentId ? `<p>ID MP: ${escapeHtml(String(o.payment.mpPaymentId))}</p>` : ''}
         </div>
         <div class="admin-order-box">

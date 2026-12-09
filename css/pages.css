@@ -2081,10 +2081,18 @@ body[data-page="nueva-coleccion"] .page-content {
 .form-input{ width:100%; padding:.95rem 1rem; border:1px solid rgba(91,24,36,.18); background:#fff; font:inherit; font-size:.92rem; color:#3d2f2c; }
 .form-input:focus{ outline:none; border-color:#B89A72; }
 .form-textarea{ resize:vertical; min-height:90px; }
-.payment-option{ display:flex; gap:1rem; align-items:flex-start; padding:1rem 1.1rem; border:1px solid #5B1824; background:#FBF8F5; }
-.payment-option__radio{ width:18px; height:18px; border-radius:50%; border:5px solid #5B1824; margin-top:2px; flex:0 0 auto; }
-.payment-option__name{ margin:0 0 .2rem; font-weight:700; color:#3d2f2c; }
-.payment-option__desc{ margin:0; font-size:.86rem; color:#6a5f5b; line-height:1.6; }
+.payment-methods{ display:flex; flex-direction:column; gap:.75rem; }
+.payment-option{ display:flex; gap:1rem; align-items:flex-start; padding:1rem 1.1rem; border:1px solid rgba(91,24,36,.25); background:#FBF8F5; cursor:pointer; transition:border-color .2s ease, background .2s ease; }
+.payment-option:hover{ border-color:#5B1824; }
+.payment-option.is-selected{ border-color:#5B1824; box-shadow: inset 0 0 0 1px #5B1824; }
+.payment-option input[type="radio"]{ position:absolute; opacity:0; pointer-events:none; }
+.payment-option__radio{ width:18px; height:18px; border-radius:50%; border:2px solid #9a7a7e; margin-top:2px; flex:0 0 auto; position:relative; background:#fff; }
+.payment-option.is-selected .payment-option__radio{ border-color:#5B1824; }
+.payment-option.is-selected .payment-option__radio::after{ content:''; position:absolute; inset:3px; border-radius:50%; background:#5B1824; }
+.payment-option__content{ display:flex; flex-direction:column; }
+.payment-option__name{ margin:0 0 .2rem; font-weight:700; color:#3d2f2c; display:block; }
+.payment-option__desc{ margin:0; font-size:.86rem; color:#6a5f5b; line-height:1.6; display:block; }
+.payment-transfer{ margin-top:1rem; padding:1rem; border:1px solid rgba(91,24,36,.12); background:#fffaf8; }
 .checkout-secure-note{ margin:1rem 0 0; font-size:.82rem; color:#6a5f5b; line-height:1.7; }
 .checkout-submit{ width:100%; margin-top:.5rem; }
 .form-error{ color:#a23b3b; font-size:.86rem; margin:.75rem 0; }

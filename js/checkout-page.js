@@ -140,55 +140,142 @@
     } catch(e) { return false; }
   }
 
+  // Payment method UI
+  const methodRadios = () => Array.from(form.querySelectorAll('input[name="paymentMethod"]'));
+  const transferBox = document.getElementById('transferBox');
+  const paymentNote = document.getElementById('paymentNote');
+  function selectedMethod(){ const r = methodRadios().find(x=>x.checked); return r ? r.value : 'card'; }
+  function syncPaymentUI(){
+    const m = selectedMethod();
+    methodRadios().forEach(r => r.closest('.payment-option')?.classList.toggle('is-selected', r.checked));
+    if (transferBox) transferBox.style.display = m === 'transfer' ? 'block' : 'none';
+    if (paymentNote) {
+      if (m === 'transfer') paymentNote.textContent = 'Al confirmar, se registrará tu pedido como pendiente. Adjuntá el comprobante y lo verificamos para aprobarlo.';
+      else if (m === 'mercadopago') paymentNote.textContent = 'Al confirmar, te llevamos a Mercado Pago para pagar con tu cuenta, saldo o dinero disponible.';
+      else paymentNote.textContent = 'Al confirmar, te llevamos al pago seguro para completar la compra con tarjeta de débito o crédito.';
+    }
+    const cfg = window.LEVEECEIA_CONFIG || {};
+    const setText = (id,val)=>{ const el=document.getElementById(id); if(el) el.textContent = val || '-'; };
+    const setRow = (id,show)=>{ const el=document.getElementById(id); if(el) el.style.display = show ? '' : 'none'; };
+    setText('bankHolderText', cfg.bankHolder);
+    setText('bankNameText', cfg.bankName || 'Santander');
+    setText('bankAliasText', cfg.bankAlias);
+    setText('bankCbuText', cfg.bankCbu);
+    setRow('bankHolderRow', !!cfg.bankHolder);
+    setRow('bankNameRow', !!(cfg.bankName || 'Santander'));
+    setRow('bankAliasRow', !!cfg.bankAlias);
+    setRow('bankCbuRow', !!cfg.bankCbu);
+  }
+  methodRadios().forEach(r => r.addEventListener('change', syncPaymentUI));
+  window.addEventListener('livora:config', syncPaymentUI);
+  syncPaymentUI();
+
+  async function uploadProof(orderId, file){
+    const dataUrl = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = () => reject(new Error('No se pudo leer el comprobante'));
+      reader.readAsDataURL(file);
+    });
+    return LivoraStore.api(`../api/orders/${encodeURIComponent(orderId)}/proof`, {
+      method:'POST',
+      body: JSON.stringify({ dataUrl, name: file.name || 'comprobante' })
+    });
+  }
+
   form.addEventListener('submit', async (e)=>{
     e.preventDefault();
     errorEl.style.display='none';
     const cart = LivoraStore.getCart();
     if(!cart.length){ errorEl.textContent='Tu carrito está vacío.'; errorEl.style.display='block'; return; }
+
     const fd = new FormData(form);
-    const customer = Object.fromEntries(fd.entries());
+    const phone = String(fd.get('phone')||'').trim();
+    const phoneOk = /^[0-9+()\-\s]{8,20}$/.test(phone);
+    const postal = String(fd.get('postalCode')||'').trim();
+    const postalOk = /^[A-Za-z0-9\-\s]{3,10}$/.test(postal);
+    if(!phoneOk){ errorEl.textContent='Ingresá un teléfono válido (solo números, espacios, +, - o paréntesis).'; errorEl.style.display='block'; return; }
+    if(!postalOk){ errorEl.textContent='Ingresá un código postal válido.'; errorEl.style.display='block'; return; }
+    const paymentMethod = selectedMethod();
+    const proofInput = document.getElementById('transferProof');
+    const proofFile = proofInput && proofInput.files && proofInput.files[0];
+    if (paymentMethod === 'transfer' && !proofFile) {
+      errorEl.textContent = 'Adjuntá el comprobante de la transferencia para continuar.';
+      errorEl.style.display='block'; return;
+    }
+    if (paymentMethod === 'transfer' && proofFile && proofFile.size > 6 * 1024 * 1024) {
+      errorEl.textContent = 'El comprobante es muy pesado (máximo 6 MB).';
+      errorEl.style.display='block'; return;
+    }
+
     submitBtn.disabled = true;
     submitBtn.querySelector('span').textContent = 'Procesando...';
+
+    const payload = {
+      paymentMethod,
+      customer: {
+        name: fd.get('name'),
+        email: fd.get('email'),
+        phone: fd.get('phone'),
+        address: fd.get('address'),
+        city: fd.get('city'),
+        province: fd.get('province'),
+        postalCode: fd.get('postalCode'),
+        notes: fd.get('notes')
+      },
+      items: cart.map(i => ({ productId: i.productId, quantity: i.quantity, size: i.size || '', color: i.color || '' }))
+    };
+
     try {
-      const data = await LivoraStore.api('../api/orders', {
-        method: 'POST',
-        body: JSON.stringify({ customer, items: cart.map(i=>({ productId:i.id, quantity:i.quantity })) })
-      });
+      const data = await LivoraStore.api('../api/orders', { method:'POST', body: JSON.stringify(payload) });
       const order = data.order;
-      LivoraStore.clear();
-      if (order.payment && order.payment.initPoint) {
+
+      if (paymentMethod === 'transfer' && proofFile) {
+        submitBtn.querySelector('span').textContent = 'Subiendo comprobante...';
+        try { await uploadProof(order.id, proofFile); } catch (upErr) { console.error('proof upload', upErr); }
+      }
+
+      LivoraStore.setCart([]);
+      LivoraStore.updateCartBadges();
+
+      if ((paymentMethod === 'mercadopago' || paymentMethod === 'card') && order.payment && order.payment.initPoint) {
         window.location.href = order.payment.initPoint;
         return;
       }
-      // No MP configured: show manual confirmation / WhatsApp fallback
-      const msg = `Hola! Hice un pedido en LIVORA (${order.number}). Total: ${LivoraStore.money(order.total)}. Quisiera coordinar el pago y envío.`; 
-      const bank = (LEVEECEIA_CONFIG.bankAlias || LEVEECEIA_CONFIG.bankCbu) ? `
+
+      layoutEl.style.display = 'none';
+      const bank = (window.LEVEECEIA_CONFIG && (LEVEECEIA_CONFIG.bankAlias || LEVEECEIA_CONFIG.bankCbu)) ? `
         <div class="checkout-bank">
-          <p class="checkout-bank__title">Datos para transferencia (Santander)</p>
+          <p class="checkout-bank__title">Datos para transferencia</p>
           ${LEVEECEIA_CONFIG.bankHolder ? `<p><strong>Titular:</strong> ${LEVEECEIA_CONFIG.bankHolder}</p>` : ''}
+          <p><strong>Banco:</strong> ${LEVEECEIA_CONFIG.bankName || 'Santander'}</p>
           ${LEVEECEIA_CONFIG.bankAlias ? `<p><strong>Alias:</strong> ${LEVEECEIA_CONFIG.bankAlias}</p>` : ''}
           ${LEVEECEIA_CONFIG.bankCbu ? `<p><strong>CBU:</strong> ${LEVEECEIA_CONFIG.bankCbu}</p>` : ''}
         </div>` : '';
-      showResult(`
-        <div class="checkout-result__card checkout-result__card--ok">
+      const isTransfer = paymentMethod === 'transfer';
+      resultEl.style.display = 'block';
+      resultEl.innerHTML = `
+        <div class="checkout-result__card">
           <p class="checkout-result__eyebrow">Pedido recibido</p>
-          <h2 class="checkout-result__title">¡Recibimos tu pedido!</h2>
-          <p class="checkout-result__text">Tu pedido <strong>${order.number}</strong> fue registrado por un total de <strong>${LivoraStore.money(order.total)}</strong>.</p>
-          <p class="checkout-result__text">Para completar el pago, escribinos por WhatsApp o transferinos a la cuenta Santander y envianos el comprobante.</p>
-          ${bank}
+          <h2 class="checkout-result__title">¡Gracias por tu compra!</h2>
+          <p class="checkout-result__text">Tu pedido <strong>${order.number}</strong> fue registrado correctamente.</p>
+          <p class="checkout-result__text">${isTransfer
+            ? 'Recibimos tu comprobante de transferencia. Vamos a verificar el pago y te avisamos por email cuando se confirme.'
+            : `En este momento el pago online no está disponible. ${bank ? 'Podés pagar por transferencia con estos datos y enviarnos el comprobante por WhatsApp.' : 'Escribinos por WhatsApp para coordinar el pago y el envío.'}`}</p>
+          ${(!isTransfer && bank) ? bank : ''}
           <div class="checkout-result__actions">
-            <a class="btn btn--primary" href="https://wa.me/5492617581821?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener"><span>Coordinar pago por WhatsApp</span></a>
-            <a class="btn btn--outline" href="tienda.html"><span>Seguir comprando</span></a>
+            <a class="btn btn--primary" href="cuenta.html"><span>Ver mis pedidos</span></a>
+            <a class="btn btn--outline" href="https://wa.me/5492617581821?text=${encodeURIComponent('Hola! Hice el pedido '+order.number+(isTransfer?' y adjunté el comprobante de transferencia.':' y quiero coordinar el pago.'))}" target="_blank" rel="noopener"><span>${isTransfer ? 'Consultar por WhatsApp' : 'Coordinar por WhatsApp'}</span></a>
           </div>
-        </div>`);
+        </div>`;
+      window.scrollTo({top:0, behavior:'smooth'});
     } catch(err){
-      const msg = err.message || 'No se pudo crear el pedido';
-      errorEl.textContent = msg;
-      errorEl.style.display = 'block';
-      if(/iniciá sesión|activar tu cuenta|verificar tu email/i.test(msg)){
-        setTimeout(()=>{ window.location.href = 'cuenta.html?reason=verify'; }, 900);
+      if (err && err.code === 'ADMIN_CANNOT_BUY') {
+        errorEl.textContent = err.message || 'La cuenta administradora no puede realizar compras.';
+      } else {
+        errorEl.textContent = err.message || 'No se pudo crear el pedido.';
       }
-    } finally {
+      errorEl.style.display = 'block';
       submitBtn.disabled = false;
       submitBtn.querySelector('span').textContent = 'Confirmar pedido';
     }

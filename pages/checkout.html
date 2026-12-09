@@ -47,14 +47,50 @@
 
             <div class="checkout-block">
               <h2 class="checkout-block__title">Pago</h2>
-              <div class="payment-option is-selected">
-                <div class="payment-option__radio"></div>
-                <div>
-                  <p class="payment-option__name">Mercado Pago</p>
-                  <p class="payment-option__desc">Tarjetas de crédito, débito y otros medios. Pago seguro.</p>
-                </div>
+              <div class="payment-methods">
+                <label class="payment-option is-selected">
+                  <input type="radio" name="paymentMethod" value="card" checked>
+                  <span class="payment-option__radio"></span>
+                  <span class="payment-option__content">
+                    <span class="payment-option__name">Tarjeta de débito o crédito</span>
+                    <span class="payment-option__desc">Visa, Mastercard y más. Pago seguro a través de Mercado Pago.</span>
+                  </span>
+                </label>
+                <label class="payment-option">
+                  <input type="radio" name="paymentMethod" value="transfer">
+                  <span class="payment-option__radio"></span>
+                  <span class="payment-option__content">
+                    <span class="payment-option__name">Transferencia bancaria</span>
+                    <span class="payment-option__desc">Transferís y adjuntás el comprobante. Confirmamos tu pedido cuando se acredite.</span>
+                  </span>
+                </label>
+                <label class="payment-option">
+                  <input type="radio" name="paymentMethod" value="mercadopago">
+                  <span class="payment-option__radio"></span>
+                  <span class="payment-option__content">
+                    <span class="payment-option__name">Mercado Pago</span>
+                    <span class="payment-option__desc">Pagá con tu cuenta de Mercado Pago, saldo o dinero en cuenta.</span>
+                  </span>
+                </label>
               </div>
-              <p class="checkout-secure-note">Al confirmar, se generará tu pedido. Si Mercado Pago está configurado, serás redirigida al pago seguro.</p>
+
+              <div class="payment-transfer" id="transferBox" style="display:none">
+                <div class="checkout-bank" id="checkoutBankBox">
+                  <p class="checkout-bank__title">Datos para transferencia</p>
+                  <p id="bankHolderRow"><strong>Titular:</strong> <span id="bankHolderText"></span></p>
+                  <p id="bankNameRow"><strong>Banco:</strong> <span id="bankNameText">Santander</span></p>
+                  <p id="bankAliasRow"><strong>Alias:</strong> <span id="bankAliasText"></span></p>
+                  <p id="bankCbuRow"><strong>CBU:</strong> <span id="bankCbuText"></span></p>
+                  <p class="checkout-bank__note">Hacé la transferencia por el total del pedido y adjuntá el comprobante acá abajo.</p>
+                </div>
+                <label class="form-field form-field--full" style="margin-top:1rem;">
+                  <span>Comprobante de transferencia *</span>
+                  <input type="file" id="transferProof" class="form-input" accept="image/*,.pdf">
+                </label>
+                <p class="admin-help" style="margin-top:.5rem;">Formatos permitidos: imagen o PDF. El comprobante queda asociado a tu pedido.</p>
+              </div>
+
+              <p class="checkout-secure-note" id="paymentNote">Al confirmar, serás redirigida al pago seguro para completar la compra con tarjeta.</p>
             </div>
 
             <p class="form-error" id="checkoutError" style="display:none"></p>
