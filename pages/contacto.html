@@ -58,30 +58,43 @@
               </div>
             </div>
           </div>
-          <form class="contact-form" id="contactForm">
-            <div class="form-group">
-              <label for="name">Nombre</label>
-              <input type="text" id="name" name="name" required placeholder="Tu nombre">
+          <div class="contact-form-wrap">
+            <form class="contact-form" id="contactForm" novalidate>
+              <div class="form-group">
+                <label for="name">Nombre</label>
+                <input type="text" id="name" name="name" required placeholder="Tu nombre" autocomplete="name">
+              </div>
+              <div class="form-group">
+                <label for="email">Email</label>
+                <input type="email" id="email" name="email" required placeholder="tu@email.com" autocomplete="email">
+              </div>
+              <div class="form-group">
+                <label for="subject">Asunto</label>
+                <select id="subject" name="subject">
+                  <option value="consulta">Consulta general</option>
+                  <option value="pedido">Consulta sobre pedido</option>
+                  <option value="cambio">Cambio o devolución</option>
+                  <option value="mayorista">Consulta mayorista</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="message">Mensaje</label>
+                <textarea id="message" name="message" required placeholder="¿En qué podemos ayudarte?"></textarea>
+              </div>
+              <p class="form-error" id="contactError" style="display:none"></p>
+              <button type="submit" class="btn btn--primary" id="contactSubmit"><span>Enviar mensaje</span></button>
+            </form>
+
+            <div class="contact-success" id="contactSuccess" style="display:none" aria-live="polite">
+              <p class="contact-success__eyebrow">Mensaje enviado</p>
+              <h2 class="contact-success__title">Gracias por escribirnos</h2>
+              <p class="contact-success__text">Recibimos tu mensaje y te vamos a responder a la brevedad. Si preferís, también podés escribirnos por WhatsApp.</p>
+              <div class="contact-success__actions">
+                <button type="button" class="btn btn--outline" id="contactSendAnother"><span>Enviar otro mensaje</span></button>
+                <a class="contact-success__link" href="https://wa.me/5491112345678" target="_blank" rel="noopener" id="contactWhatsAppLink">Ir a WhatsApp</a>
+              </div>
             </div>
-            <div class="form-group">
-              <label for="email">Email</label>
-              <input type="email" id="email" name="email" required placeholder="tu@email.com">
-            </div>
-            <div class="form-group">
-              <label for="subject">Asunto</label>
-              <select id="subject" name="subject">
-                <option value="consulta">Consulta general</option>
-                <option value="pedido">Consulta sobre pedido</option>
-                <option value="cambio">Cambio o devolución</option>
-                <option value="mayorista">Consulta mayorista</option>
-              </select>
-            </div>
-            <div class="form-group">
-              <label for="message">Mensaje</label>
-              <textarea id="message" name="message" required placeholder="¿En qué podemos ayudarte?"></textarea>
-            </div>
-            <button type="submit" class="btn btn--primary"><span>Enviar mensaje</span></button>
-          </form>
+          </div>
         </div>
       </div>
     </section>
@@ -98,11 +111,63 @@
   <script src="../js/cart.js"></script>
   <script src="../js/main.js"></script>
   <script>
-    document.getElementById('contactForm')?.addEventListener('submit', (e) => {
-      e.preventDefault();
-      alert('¡Gracias por tu mensaje! Te responderemos a la brevedad.');
-      e.target.reset();
-    });
+    (function(){
+      const form = document.getElementById('contactForm');
+      const success = document.getElementById('contactSuccess');
+      const errorEl = document.getElementById('contactError');
+      const submitBtn = document.getElementById('contactSubmit');
+      const againBtn = document.getElementById('contactSendAnother');
+      const wa = document.getElementById('contactWhatsAppLink');
+      if (!form) return;
+      if (wa && window.LEVEECEIA_CONFIG && LEVEECEIA_CONFIG.whatsapp) {
+        wa.href = 'https://wa.me/' + LEVEECEIA_CONFIG.whatsapp;
+      }
+
+      function showError(msg){ errorEl.textContent = msg; errorEl.style.display = 'block'; }
+      function clearError(){ errorEl.textContent = ''; errorEl.style.display = 'none'; }
+
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        clearError();
+        const fd = new FormData(form);
+        const payload = Object.fromEntries(fd.entries());
+        const name = String(payload.name || '').trim();
+        const email = String(payload.email || '').trim();
+        const message = String(payload.message || '').trim();
+        if (name.length < 2) return showError('Ingresá tu nombre.');
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return showError('Ingresá un email válido.');
+        if (message.length < 10) return showError('Contanos un poco más en el mensaje para poder ayudarte.');
+
+        const original = submitBtn.innerHTML;
+        submitBtn.disabled = true;
+        submitBtn.innerHTML = '<span>Enviando...</span>';
+        try {
+          const res = await fetch('../api/contact', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(data.error || 'No se pudo enviar el mensaje.');
+          form.reset();
+          form.style.display = 'none';
+          success.style.display = 'block';
+          success.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        } catch (err) {
+          showError(err.message || 'No se pudo enviar el mensaje. Intentá de nuevo.');
+        } finally {
+          submitBtn.disabled = false;
+          submitBtn.innerHTML = original;
+        }
+      });
+
+      if (againBtn) againBtn.addEventListener('click', () => {
+        clearError();
+        form.reset();
+        success.style.display = 'none';
+        form.style.display = '';
+      });
+    })();
   </script>
 </body>
 </html>

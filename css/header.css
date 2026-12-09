@@ -249,6 +249,8 @@
   width: 40px;
   height: 40px;
   padding: 8px;
+  position: relative;
+  z-index: 1005;
 }
 
 .header__menu-toggle span {

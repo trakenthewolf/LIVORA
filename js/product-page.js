@@ -63,7 +63,7 @@
             </div>
           </div>` : ''}
 
-          <p class="product-detail__stock ${oos?'is-out':''}">${oos ? 'Sin stock por el momento' : `Stock disponible: ${p.stock}`}</p>
+          ${oos ? '<p class="product-detail__stock is-out">Sin stock por el momento</p>' : ''}
 
           <div class="product-detail__qty">
             <label for="qty">Cantidad</label>

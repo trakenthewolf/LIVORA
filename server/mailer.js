@@ -8,14 +8,16 @@ function parseFrom(fromStr, fallbackEmail) {
   return { name: STORE_NAME, email: fallbackEmail };
 }
 
-async function sendViaResend({ to, subject, html, text, from }) {
+async function sendViaResend({ to, subject, html, text, from, replyTo }) {
+  const payload = { from, to: [to], subject, html, text };
+  if (replyTo) payload.reply_to = replyTo;
   const res = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: {
       'Authorization': `Bearer ${RESEND_API_KEY}`,
       'Content-Type': 'application/json'
     },
-    body: JSON.stringify({ from, to: [to], subject, html, text })
+    body: JSON.stringify(payload)
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
@@ -25,9 +27,17 @@ async function sendViaResend({ to, subject, html, text, from }) {
   return { ok: true, id: data.id, provider: 'resend' };
 }
 
-async function sendViaBrevo({ to, subject, html, text, from }) {
+async function sendViaBrevo({ to, subject, html, text, from, replyTo }) {
   const sender = parseFrom(from, '');
   if (!sender.email) throw new Error('Configurá EMAIL_FROM con el email remitente verificado en Brevo (ej: tu@gmail.com)');
+  const payload = {
+    sender,
+    to: [{ email: to }],
+    subject,
+    htmlContent: html,
+    textContent: text || ''
+  };
+  if (replyTo) payload.replyTo = { email: replyTo };
   const res = await fetch('https://api.brevo.com/v3/smtp/email', {
     method: 'POST',
     headers: {
@@ -35,13 +45,7 @@ async function sendViaBrevo({ to, subject, html, text, from }) {
       'Content-Type': 'application/json',
       'accept': 'application/json'
     },
-    body: JSON.stringify({
-      sender,
-      to: [{ email: to }],
-      subject,
-      htmlContent: html,
-      textContent: text || ''
-    })
+    body: JSON.stringify(payload)
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
@@ -51,15 +55,15 @@ async function sendViaBrevo({ to, subject, html, text, from }) {
   return { ok: true, id: data.messageId, provider: 'brevo' };
 }
 
-async function sendEmail({ to, subject, html, text }) {
+async function sendEmail({ to, subject, html, text, replyTo }) {
   const from = EMAIL_FROM || `${STORE_NAME} <onboarding@resend.dev>`;
 
   if (BREVO_API_KEY) {
-    return sendViaBrevo({ to, subject, html, text, from: EMAIL_FROM || '' });
+    return sendViaBrevo({ to, subject, html, text, from: EMAIL_FROM || '', replyTo });
   }
 
   if (RESEND_API_KEY) {
-    return sendViaResend({ to, subject, html, text, from });
+    return sendViaResend({ to, subject, html, text, from, replyTo });
   }
 
   // Dev fallback: no external email provider configured.
@@ -116,4 +120,30 @@ function passwordResetEmail({ name, link }) {
   return { subject, text, html };
 }
 
-module.exports = { sendEmail, verificationEmail, passwordResetEmail };
+function contactEmail({ name, email, subject, message }) {
+  const safeName = String(name || '').trim() || 'Alguien';
+  const safeEmail = String(email || '').trim();
+  const safeSubject = String(subject || 'Consulta').trim();
+  const safeMessage = String(message || '').trim();
+  const subjectLine = `[LIVORA Web] ${safeSubject} - ${safeName}`;
+  const text = `Nuevo mensaje desde la web de ${STORE_NAME}\n\nNombre: ${safeName}\nEmail: ${safeEmail}\nAsunto: ${safeSubject}\n\nMensaje:\n${safeMessage}`;
+  const esc = (str) => String(str||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/\n/g,'<br>');
+  const html = `
+  <div style="margin:0;padding:32px 16px;background:#FBF8F5;font-family:Arial,sans-serif;color:#3d2f2c;">
+    <div style="max-width:620px;margin:0 auto;background:#ffffff;border:1px solid #eadfd8;padding:32px;">
+      <p style="margin:0 0 8px;font-size:12px;letter-spacing:2px;text-transform:uppercase;color:#B89A72;">${STORE_NAME}</p>
+      <h1 style="margin:0 0 16px;font-size:26px;line-height:1.2;color:#5B1824;font-weight:500;">Nuevo mensaje de contacto</h1>
+      <p style="margin:0 0 6px;font-size:14px;"><strong>Nombre:</strong> ${esc(safeName)}</p>
+      <p style="margin:0 0 6px;font-size:14px;"><strong>Email:</strong> ${esc(safeEmail)}</p>
+      <p style="margin:0 0 18px;font-size:14px;"><strong>Asunto:</strong> ${esc(safeSubject)}</p>
+      <div style="padding:18px;background:#FBF8F5;border:1px solid #eadfd8;">
+        <p style="margin:0 0 8px;font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:#7a6f6c;">Mensaje</p>
+        <p style="margin:0;font-size:15px;line-height:1.8;color:#3d2f2c;">${esc(safeMessage)}</p>
+      </div>
+      <p style="margin:18px 0 0;font-size:12px;color:#7a6f6c;">Podés responder directamente a este correo para contactar a ${esc(safeName)}.</p>
+    </div>
+  </div>`;
+  return { subject: subjectLine, text, html, replyTo: safeEmail };
+}
+
+module.exports = { sendEmail, verificationEmail, passwordResetEmail, contactEmail };

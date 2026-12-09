@@ -835,6 +835,44 @@ const server = http.createServer(async (req, res) => {
       }
     }
 
+    // ---------- CONTACT ----------
+    if (method === 'POST' && p === '/api/contact') {
+      const body = await readJson(req);
+      const name = String(body.name || '').trim();
+      const email = String(body.email || '').trim().toLowerCase();
+      const subject = String(body.subject || 'consulta').trim();
+      const message = String(body.message || '').trim();
+
+      if (name.length < 2) return badRequest(res, 'Ingresá tu nombre.');
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return badRequest(res, 'Ingresá un email válido.');
+      if (message.length < 10) return badRequest(res, 'Escribí un mensaje un poco más detallado.');
+      if (message.length > 4000) return badRequest(res, 'El mensaje es demasiado largo (máximo 4000 caracteres).');
+
+      const db = dbm.readDb();
+      const to = (db.settings && db.settings.email) ? String(db.settings.email).trim() : (ADMIN_EMAIL || 'hola@livora.com');
+      const subjectMap = {
+        consulta: 'Consulta general',
+        pedido: 'Consulta sobre pedido',
+        cambio: 'Cambio o devolución',
+        mayorista: 'Consulta mayorista'
+      };
+      const subjectLabel = subjectMap[subject] || subject.slice(0, 80);
+
+      const emailConfigured = !!(process.env.RESEND_API_KEY || process.env.BREVO_API_KEY);
+      if (!emailConfigured) {
+        return json(res, 503, { error: 'El envío de mensajes no está configurado todavía. Escribinos por WhatsApp.' });
+      }
+      try {
+        const mail = mailer.contactEmail({ name, email, subject: subjectLabel, message });
+        await mailer.sendEmail({ to, subject: mail.subject, html: mail.html, text: mail.text, replyTo: email });
+      } catch (err) {
+        console.error('[contact] email send failed:', err.message);
+        return json(res, 502, { error: `No se pudo enviar tu mensaje. ${(err && err.message) ? err.message : 'Intentá de nuevo en unos minutos.'}` });
+      }
+
+      return json(res, 200, { ok: true, message: 'Mensaje enviado' });
+    }
+
     // ---------- STATIC FILES ----------
     if (method === 'GET' || method === 'HEAD') {
       let reqPath = decodeURIComponent(p);
