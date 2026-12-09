@@ -1,18 +1,14 @@
-const { RESEND_API_KEY, EMAIL_FROM, STORE_NAME, BASE_URL } = require('./config');
+const { RESEND_API_KEY, BREVO_API_KEY, EMAIL_FROM, STORE_NAME } = require('./config');
 
-async function sendEmail({ to, subject, html, text }) {
-  const from = EMAIL_FROM || `${STORE_NAME} <onboarding@resend.dev>`;
-  if (!RESEND_API_KEY) {
-    // Dev fallback: no external email provider configured.
-    console.log('================ EMAIL (DEV FALLBACK) ================');
-    console.log('To:', to);
-    console.log('Subject:', subject);
-    console.log('Text:', text || '');
-    console.log('HTML:', html || '');
-    console.log('======================================================');
-    return { ok: true, dev: true };
-  }
+function parseFrom(fromStr, fallbackEmail) {
+  const raw = String(fromStr || '').trim();
+  const m = raw.match(/^(.*)<([^>]+)>$/);
+  if (m) return { name: m[1].trim().replace(/^"|"$/g, '') || STORE_NAME, email: m[2].trim() };
+  if (raw && raw.includes('@')) return { name: STORE_NAME, email: raw };
+  return { name: STORE_NAME, email: fallbackEmail };
+}
 
+async function sendViaResend({ to, subject, html, text, from }) {
   const res = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: {
@@ -23,27 +19,75 @@ async function sendEmail({ to, subject, html, text }) {
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    console.error('[mailer] error', data);
-    throw new Error(data.message || 'No se pudo enviar el email');
+    console.error('[mailer][resend] error', data);
+    throw new Error(data.message || 'No se pudo enviar el email (Resend)');
   }
-  return { ok: true, id: data.id };
+  return { ok: true, id: data.id, provider: 'resend' };
 }
 
-function verificationEmail({ name, code }) {
+async function sendViaBrevo({ to, subject, html, text, from }) {
+  const sender = parseFrom(from, '');
+  if (!sender.email) throw new Error('Configurá EMAIL_FROM con el email remitente verificado en Brevo (ej: tu@gmail.com)');
+  const res = await fetch('https://api.brevo.com/v3/smtp/email', {
+    method: 'POST',
+    headers: {
+      'api-key': BREVO_API_KEY,
+      'Content-Type': 'application/json',
+      'accept': 'application/json'
+    },
+    body: JSON.stringify({
+      sender,
+      to: [{ email: to }],
+      subject,
+      htmlContent: html,
+      textContent: text || ''
+    })
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    console.error('[mailer][brevo] error', data);
+    throw new Error((data && data.message) || 'No se pudo enviar el email (Brevo)');
+  }
+  return { ok: true, id: data.messageId, provider: 'brevo' };
+}
+
+async function sendEmail({ to, subject, html, text }) {
+  const from = EMAIL_FROM || `${STORE_NAME} <onboarding@resend.dev>`;
+
+  if (BREVO_API_KEY) {
+    return sendViaBrevo({ to, subject, html, text, from: EMAIL_FROM || '' });
+  }
+
+  if (RESEND_API_KEY) {
+    return sendViaResend({ to, subject, html, text, from });
+  }
+
+  // Dev fallback: no external email provider configured.
+  console.log('================ EMAIL (DEV FALLBACK) ================');
+  console.log('To:', to);
+  console.log('Subject:', subject);
+  console.log('Text:', text || '');
+  console.log('HTML:', html || '');
+  console.log('======================================================');
+  return { ok: true, dev: true };
+}
+
+function verificationEmail({ name, link }) {
   const safeName = String(name || '').split(' ')[0] || 'Hola';
-  const subject = `${code} es tu código de verificación - ${STORE_NAME}`;
-  const text = `Hola ${safeName},\n\nTu código de verificación de ${STORE_NAME} es: ${code}\n\nEste código vence en 15 minutos.\n\nSi no creaste esta cuenta, podés ignorar este mensaje.`;
+  const subject = `Activá tu cuenta - ${STORE_NAME}`;
+  const text = `Hola ${safeName},\n\nActivá tu cuenta de ${STORE_NAME} con este enlace:\n${link}\n\nEste enlace vence en 60 minutos.\n\nSi no creaste esta cuenta, podés ignorar este mensaje.`;
   const html = `
   <div style="margin:0;padding:32px 16px;background:#FBF8F5;font-family:Arial,sans-serif;color:#3d2f2c;">
     <div style="max-width:560px;margin:0 auto;background:#ffffff;border:1px solid #eadfd8;padding:32px;">
       <p style="margin:0 0 8px;font-size:12px;letter-spacing:2px;text-transform:uppercase;color:#B89A72;">${STORE_NAME}</p>
-      <h1 style="margin:0 0 16px;font-size:28px;line-height:1.2;color:#5B1824;font-weight:500;">Verificá tu cuenta</h1>
-      <p style="margin:0 0 20px;font-size:15px;line-height:1.8;">Hola ${safeName}, usá este código para verificar tu cuenta y poder comprar en ${STORE_NAME}.</p>
-      <div style="margin:24px 0;padding:20px;background:#FBF8F5;border:1px solid #eadfd8;text-align:center;">
-        <p style="margin:0 0 8px;font-size:12px;letter-spacing:2px;text-transform:uppercase;color:#7a6f6c;">Tu código</p>
-        <p style="margin:0;font-size:36px;letter-spacing:10px;font-weight:700;color:#5B1824;">${code}</p>
+      <h1 style="margin:0 0 16px;font-size:28px;line-height:1.2;color:#5B1824;font-weight:500;">Activá tu cuenta</h1>
+      <p style="margin:0 0 20px;font-size:15px;line-height:1.8;">Hola ${safeName}, hacé clic en el botón para activar tu cuenta y poder comprar en ${STORE_NAME}.</p>
+      <div style="margin:28px 0;text-align:center;">
+        <a href="${link}" style="display:inline-block;background:#5B1824;color:#ffffff;text-decoration:none;padding:14px 28px;font-size:13px;letter-spacing:1px;text-transform:uppercase;">Activar mi cuenta</a>
       </div>
-      <p style="margin:0 0 8px;font-size:14px;line-height:1.8;color:#6a5f5b;">Este código vence en <strong>15 minutos</strong>.</p>
+      <p style="margin:0 0 12px;font-size:13px;line-height:1.8;color:#6a5f5b;">O copiá y pegá este enlace en tu navegador:</p>
+      <p style="margin:0 0 20px;font-size:12px;line-height:1.7;word-break:break-all;color:#7a6f6c;">${link}</p>
+      <p style="margin:0 0 8px;font-size:14px;line-height:1.8;color:#6a5f5b;">Este enlace vence en <strong>60 minutos</strong>.</p>
       <p style="margin:0;font-size:13px;line-height:1.8;color:#7a6f6c;">Si no creaste esta cuenta, podés ignorar este mensaje.</p>
     </div>
   </div>`;

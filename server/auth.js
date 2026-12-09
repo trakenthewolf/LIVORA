@@ -17,63 +17,61 @@ function verifyPassword(password, stored) {
 
 function sanitizeUser(user) {
   if (!user) return null;
-  const { passwordHash, verificationCodeHash, verificationCodeExpiresAt, verificationAttempts, ...rest } = user;
-  // computed helpers for frontend
+  const { passwordHash, verificationCodeHash, verificationCodeExpiresAt, verificationAttempts, verifyTokenHash, verifyTokenExpiresAt, ...rest } = user;
   rest.emailVerified = !!user.emailVerified;
   rest.profileComplete = isProfileComplete(user);
   rest.canPurchase = !!user.emailVerified && isProfileComplete(user);
+  rest.hasShipping = hasShippingData(user);
+  rest.avatarUrl = user.avatarUrl || '';
   return rest;
-}
-
-function normalizeDni(dni) {
-  return String(dni || '').replace(/[^0-9]/g, '');
 }
 
 function isProfileComplete(user) {
   if (!user) return false;
   if (user.role === 'admin') return true;
   const name = String(user.name || '').trim();
-  const dni = normalizeDni(user.dni);
-  const city = String(user.city || '').trim();
+  return name.length >= 2;
+}
+
+function hasShippingData(user) {
+  if (!user) return false;
+  const name = String(user.fullName || user.name || '').trim();
   const phone = String(user.phone || '').trim();
-  return name.length >= 5 && dni.length >= 7 && dni.length <= 9 && city.length >= 2 && phone.length >= 8;
+  const address = String(user.address || '').trim();
+  const city = String(user.city || '').trim();
+  const province = String(user.province || '').trim();
+  return name.length >= 3 && phone.replace(/[^0-9]/g,'').length >= 8 && address.length >= 4 && city.length >= 2 && province.length >= 2;
 }
 
-function generateVerificationCode() {
-  return String(Math.floor(100000 + Math.random() * 900000));
+function hashToken(token) {
+  return crypto.createHash('sha256').update(String(token)).digest('hex');
 }
 
-function hashCode(code) {
-  return crypto.createHash('sha256').update(String(code)).digest('hex');
-}
-
-function setVerificationCode(user, minutes = 15) {
-  const code = generateVerificationCode();
-  user.verificationCodeHash = hashCode(code);
-  user.verificationCodeExpiresAt = new Date(Date.now() + minutes * 60 * 1000).toISOString();
-  user.verificationAttempts = 0;
+function setVerificationToken(user, minutes = 60) {
+  const token = crypto.randomBytes(32).toString('hex');
+  user.verifyTokenHash = hashToken(token);
+  user.verifyTokenExpiresAt = new Date(Date.now() + minutes * 60 * 1000).toISOString();
   user.verificationSentAt = new Date().toISOString();
-  return code;
-}
-
-function verifyCodeForUser(user, code) {
-  if (!user || !user.verificationCodeHash || !user.verificationCodeExpiresAt) {
-    return { ok: false, reason: 'No hay un código pendiente. Pedí uno nuevo.' };
-  }
-  if (new Date(user.verificationCodeExpiresAt).getTime() < Date.now()) {
-    return { ok: false, reason: 'El código venció. Pedí uno nuevo.' };
-  }
-  user.verificationAttempts = Number(user.verificationAttempts || 0) + 1;
-  if (user.verificationAttempts > 8) {
-    return { ok: false, reason: 'Demasiados intentos. Pedí un código nuevo.' };
-  }
-  const ok = hashCode(code) === user.verificationCodeHash;
-  if (!ok) return { ok: false, reason: 'Código incorrecto.' };
-  user.emailVerified = true;
-  user.verifiedAt = new Date().toISOString();
+  // clear legacy code fields if present
   user.verificationCodeHash = null;
   user.verificationCodeExpiresAt = null;
   user.verificationAttempts = 0;
+  return token;
+}
+
+function verifyTokenForUser(user, token) {
+  if (!user || !user.verifyTokenHash || !user.verifyTokenExpiresAt) {
+    return { ok: false, reason: 'No hay un enlace de verificación pendiente. Pedí uno nuevo.' };
+  }
+  if (new Date(user.verifyTokenExpiresAt).getTime() < Date.now()) {
+    return { ok: false, reason: 'El enlace venció. Pedí uno nuevo.' };
+  }
+  const ok = hashToken(token) === user.verifyTokenHash;
+  if (!ok) return { ok: false, reason: 'El enlace de verificación no es válido. Pedí uno nuevo.' };
+  user.emailVerified = true;
+  user.verifiedAt = new Date().toISOString();
+  user.verifyTokenHash = null;
+  user.verifyTokenExpiresAt = null;
   return { ok: true };
 }
 
@@ -157,5 +155,5 @@ module.exports = {
   hashPassword, verifyPassword, sanitizeUser,
   createSession, getSession, destroySession,
   parseCookies, getTokenFromReq, getAuth, requireAuth, requireAdmin,
-  normalizeDni, isProfileComplete, generateVerificationCode, setVerificationCode, verifyCodeForUser
+  isProfileComplete, hasShippingData, setVerificationToken, verifyTokenForUser, hashToken
 };

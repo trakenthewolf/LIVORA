@@ -14,8 +14,8 @@ module.exports = {
   ADMIN_EMAIL: process.env.ADMIN_EMAIL || 'admin@livora.com',
   ADMIN_PASSWORD: process.env.ADMIN_PASSWORD || 'Livora2026!',
   MP_ACCESS_TOKEN: process.env.MP_ACCESS_TOKEN || '',
-  GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID || '268459716008-gq58oo01nee0q0a3pcnfahbm32ckiedm.apps.googleusercontent.com',
   RESEND_API_KEY: process.env.RESEND_API_KEY || '',
+  BREVO_API_KEY: process.env.BREVO_API_KEY || '',
   EMAIL_FROM: process.env.EMAIL_FROM || '',
   STORE_NAME: 'LIVORA',
   CURRENCY: 'ARS'

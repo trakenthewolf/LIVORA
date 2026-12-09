@@ -46,13 +46,12 @@
     const user = await LivoraStore.getMe();
     currentUser = user;
     if(!user) {
-      // Require account to buy
       const returnTo = encodeURIComponent('checkout.html');
       showResult(`
         <div class="checkout-result__card">
           <p class="checkout-result__eyebrow">Cuenta requerida</p>
           <h2 class="checkout-result__title">Iniciá sesión para comprar</h2>
-          <p class="checkout-result__text">Para mayor seguridad, necesitás tener una cuenta verificada para realizar compras.</p>
+          <p class="checkout-result__text">Para mayor seguridad, necesitás tener una cuenta activada para realizar compras.</p>
           <div class="checkout-result__actions">
             <a class="btn btn--primary" href="cuenta.html?reason=login&return=${returnTo}"><span>Iniciar sesión / Crear cuenta</span></a>
             <a class="btn btn--outline" href="carrito.html"><span>Volver al carrito</span></a>
@@ -60,24 +59,28 @@
         </div>`);
       return false;
     }
-    if(!user.emailVerified || !user.profileComplete){
+    if(!user.emailVerified){
       showResult(`
         <div class="checkout-result__card">
-          <p class="checkout-result__eyebrow">Verificación requerida</p>
-          <h2 class="checkout-result__title">Verificá tu cuenta para comprar</h2>
-          <p class="checkout-result__text">${!user.emailVerified ? 'Te falta verificar tu email con el código que te enviamos.' : 'Te falta completar tus datos (nombre completo, DNI, teléfono y localidad).'} Esto nos ayuda a mantener compras seguras.</p>
+          <p class="checkout-result__eyebrow">Activación requerida</p>
+          <h2 class="checkout-result__title">Activá tu cuenta para comprar</h2>
+          <p class="checkout-result__text">Te enviamos un enlace de activación a tu email. Abrilo para activar tu cuenta y continuar con la compra.</p>
           <div class="checkout-result__actions">
-            <a class="btn btn--primary" href="cuenta.html?reason=verify"><span>Completar verificación</span></a>
+            <a class="btn btn--primary" href="cuenta.html?reason=verify"><span>Ir a mi cuenta</span></a>
             <a class="btn btn--outline" href="carrito.html"><span>Volver al carrito</span></a>
           </div>
         </div>`);
       return false;
     }
-    if(user.name) form.elements.name.value = user.name;
-    if(user.email) form.elements.email.value = user.email;
-    if(user.phone) form.elements.phone.value = user.phone;
+    // Prefill with saved shipping/profile data (editable)
+    const fullName = user.fullName || user.name || '';
+    if(fullName && form.elements.name) form.elements.name.value = fullName;
+    if(user.email && form.elements.email) form.elements.email.value = user.email;
+    if(user.phone && form.elements.phone) form.elements.phone.value = user.phone;
+    if(user.address && form.elements.address) form.elements.address.value = user.address;
     if(user.city && form.elements.city) form.elements.city.value = user.city;
-    if(user.dni && form.elements.dni) form.elements.dni.value = user.dni;
+    if(user.province && form.elements.province) form.elements.province.value = user.province;
+    if(user.postalCode && form.elements.postalCode) form.elements.postalCode.value = user.postalCode;
     // lock email to account email
     if(form.elements.email){ form.elements.email.readOnly = true; }
     return true;
@@ -182,7 +185,7 @@
       const msg = err.message || 'No se pudo crear el pedido';
       errorEl.textContent = msg;
       errorEl.style.display = 'block';
-      if(/iniciá sesión|verificar tu email|Completá tu perfil/i.test(msg)){
+      if(/iniciá sesión|activar tu cuenta|verificar tu email/i.test(msg)){
         setTimeout(()=>{ window.location.href = 'cuenta.html?reason=verify'; }, 900);
       }
     } finally {

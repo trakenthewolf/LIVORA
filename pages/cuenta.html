@@ -16,7 +16,7 @@
     <div class="page-hero">
       <p class="page-hero__eyebrow">LIVORA</p>
       <h1 class="page-hero__title">Mi cuenta</h1>
-      <p class="page-hero__subtitle">Creá tu cuenta, verificá tus datos y comprá de forma segura.</p>
+      <p class="page-hero__subtitle">Creá tu cuenta, activala desde tu email y gestioná tus datos de envío.</p>
     </div>
 
     <section class="page-content">
@@ -36,78 +36,54 @@
               <button type="submit" class="btn btn--primary" style="width:100%"><span>Iniciar sesión</span></button>
             </form>
 
-            <div class="account-auth__divider"><span>o</span></div>
-            <div id="googleSignInWrap" class="google-signin-wrap">
-              <div id="googleSignInBtn"></div>
-              <p class="google-signin-note" id="googleSignInNote">Para activar el inicio de sesión con Google, configurá tu <code>GOOGLE_CLIENT_ID</code> en el servidor.</p>
-            </div>
-
             <form id="registerForm" class="account-form" style="display:none">
               <div class="form-grid form-grid--single">
-                <label class="form-field"><span>Nombre y apellido *</span><input type="text" name="name" required class="form-input" autocomplete="name" placeholder="Como figura en tu DNI"></label>
-                <label class="form-field"><span>Email *</span><input type="email" name="email" required class="form-input" autocomplete="email"></label>
-                <label class="form-field"><span>Teléfono *</span><input type="tel" name="phone" required class="form-input" autocomplete="tel" placeholder="Ej: 2611234567"></label>
-                <label class="form-field"><span>DNI *</span><input type="text" name="dni" required class="form-input" inputmode="numeric" placeholder="Solo números"></label>
-                <label class="form-field"><span>Localidad *</span><input type="text" name="city" required class="form-input" autocomplete="address-level2" placeholder="Ej: Mendoza"></label>
-                <label class="form-field"><span>Contraseña *</span><input type="password" name="password" required class="form-input" minlength="6" autocomplete="new-password" placeholder="Mínimo 6 caracteres"></label>
+                <label class="form-field"><span>Nombre de usuario *</span><input type="text" name="name" required class="form-input" autocomplete="nickname" placeholder="Cómo querés que te llamemos"></label>
+                <label class="form-field"><span>Email (Gmail u otro) *</span><input type="email" name="email" required class="form-input" autocomplete="email" placeholder="tuemail@gmail.com"></label>
+                <label class="form-field"><span>Contraseña *</span><input type="password" name="password" id="regPassword" required class="form-input" minlength="6" autocomplete="new-password" placeholder="Mínimo 6 caracteres"></label>
+                <label class="form-field"><span>Repetir contraseña *</span><input type="password" name="password2" id="regPassword2" required class="form-input" minlength="6" autocomplete="new-password" placeholder="Repetí tu contraseña"></label>
               </div>
               <label class="account-check"><input type="checkbox" name="acceptedTerms" id="registerTerms" required> <span>Acepto los <a href="terminos.html" target="_blank">Términos</a> y la <a href="privacidad.html" target="_blank">Política de privacidad</a>.</span></label>
-              <p class="account-form__hint">Te vamos a enviar un código por email para verificar tu cuenta. La verificación es necesaria para comprar.</p>
+              <p class="account-form__hint">Te vamos a enviar un enlace a tu email para activar tu cuenta.</p>
               <p class="form-error" id="registerError" style="display:none"></p>
               <button type="submit" class="btn btn--primary" style="width:100%"><span>Crear cuenta</span></button>
             </form>
           </div>
         </div>
 
-        <!-- Verification / profile completion (logged in, pending steps) -->
+        <!-- Verification pending (logged in, not verified) -->
         <div class="account-verify" id="accountVerify" style="display:none">
           <div class="account-verify__card">
-            <p class="account-panel__eyebrow">Seguridad de tu cuenta</p>
-            <h2 class="account-section__title" id="verifyTitle">Verificá tu email</h2>
-            <p class="account-verify__text" id="verifyText">Te enviamos un código de 6 dígitos a tu email.</p>
-
-            <div id="verifyStepEmail" class="account-step">
-              <form id="verifyCodeForm" class="account-form">
-                <label class="form-field"><span>Código de verificación</span>
-                  <input type="text" name="code" id="verifyCodeInput" class="form-input account-code-input" inputmode="numeric" maxlength="6" placeholder="000000" autocomplete="one-time-code">
-                </label>
-                <p class="form-error" id="verifyError" style="display:none"></p>
-                <p class="form-success" id="verifySuccess" style="display:none"></p>
-                <button type="submit" class="btn btn--primary" style="width:100%"><span>Verificar cuenta</span></button>
-              </form>
-              <button type="button" class="account-link-btn" id="resendCodeBtn">Reenviar código</button>
-              <p class="account-form__hint" id="resendHint"></p>
-            </div>
-
-            <div id="verifyStepProfile" class="account-step" style="display:none">
-              <form id="completeProfileForm" class="account-form">
-                <div class="form-grid form-grid--single">
-                  <label class="form-field"><span>Nombre y apellido *</span><input type="text" name="name" id="profileName" required class="form-input" placeholder="Como figura en tu DNI"></label>
-                  <label class="form-field"><span>Teléfono *</span><input type="tel" name="phone" id="profilePhone" required class="form-input" placeholder="Ej: 2611234567"></label>
-                  <label class="form-field"><span>DNI *</span><input type="text" name="dni" id="profileDni" required class="form-input" inputmode="numeric" placeholder="Solo números"></label>
-                  <label class="form-field"><span>Localidad *</span><input type="text" name="city" id="profileCity" required class="form-input" placeholder="Ej: Mendoza"></label>
-                </div>
-                <p class="form-error" id="profileError" style="display:none"></p>
-                <button type="submit" class="btn btn--primary" style="width:100%"><span>Guardar y continuar</span></button>
-              </form>
-            </div>
-
-            <div class="account-verify__footer">
+            <p class="account-panel__eyebrow">Activación de cuenta</p>
+            <h2 class="account-section__title">Revisá tu email</h2>
+            <p class="account-verify__text" id="verifyText">Te enviamos un enlace de activación a tu correo. Abrilo para activar tu cuenta y poder comprar.</p>
+            <div class="account-verify__status" id="verifyStatusBox" style="display:none"></div>
+            <p class="form-error" id="verifyError" style="display:none"></p>
+            <p class="form-success" id="verifySuccess" style="display:none"></p>
+            <div class="account-verify__actions">
+              <button type="button" class="btn btn--primary" id="resendLinkBtn"><span>Reenviar enlace</span></button>
               <button class="account-link-btn" id="logoutBtnVerify" type="button">Cerrar sesión</button>
             </div>
+            <p class="account-form__hint" id="resendHint"></p>
+            <p class="account-form__hint" id="devVerifyLinkWrap" style="display:none">Modo prueba (sin email configurado): <a id="devVerifyLink" href="#" target="_self">Activar mi cuenta</a></p>
           </div>
         </div>
 
-        <!-- Account (logged in, ready) -->
+        <!-- Account (logged in) -->
         <div class="account-panel" id="accountPanel" style="display:none">
           <div class="account-panel__header">
-            <div>
-              <p class="account-panel__eyebrow">Hola</p>
-              <h2 class="account-panel__name" id="accountName">—</h2>
-              <p class="account-panel__email" id="accountEmail"></p>
-              <div class="account-badges">
-                <span class="account-badge is-ok" id="badgeVerified">Cuenta verificada</span>
-                <span class="account-badge" id="badgeProfile">Perfil completo</span>
+            <div class="account-panel__identity">
+              <div class="account-avatar" id="accountAvatar">
+                <img id="accountAvatarImg" alt="Foto de perfil" style="display:none">
+                <span id="accountAvatarFallback">L</span>
+              </div>
+              <div>
+                <p class="account-panel__eyebrow">Hola</p>
+                <h2 class="account-panel__name" id="accountName">—</h2>
+                <p class="account-panel__email" id="accountEmail"></p>
+                <div class="account-badges">
+                  <span class="account-badge is-ok" id="badgeVerified">Cuenta activada</span>
+                </div>
               </div>
             </div>
             <div class="account-panel__actions">
@@ -118,12 +94,61 @@
 
           <div class="account-grid">
             <div class="account-card">
-              <h3 class="account-section__title">Mis datos</h3>
-              <div class="account-data" id="accountData"></div>
-              <p class="account-form__hint">Estos datos se usan para validar tu cuenta y agilizar tus compras.</p>
+              <h3 class="account-section__title">Mi perfil</h3>
+              <form id="profileForm" class="account-form">
+                <div class="account-avatar-upload">
+                  <div class="account-avatar account-avatar--lg" id="avatarPreviewWrap">
+                    <img id="avatarPreview" alt="Foto de perfil" style="display:none">
+                    <span id="avatarPreviewFallback">L</span>
+                  </div>
+                  <div class="account-avatar-upload__controls">
+                    <label class="btn btn--outline btn--sm" style="cursor:pointer;">
+                      <span>Subir foto</span>
+                      <input type="file" id="avatarInput" accept="image/*" style="display:none">
+                    </label>
+                    <button type="button" class="account-link-btn" id="removeAvatarBtn">Quitar foto</button>
+                    <p class="account-form__hint" style="margin:0">JPG o PNG. Opcional.</p>
+                  </div>
+                </div>
+                <label class="form-field"><span>Nombre de usuario</span><input type="text" name="name" id="profileName" class="form-input" required></label>
+                <label class="form-field"><span>Email</span><input type="email" id="profileEmail" class="form-input" disabled></label>
+                <p class="form-error" id="profileError" style="display:none"></p>
+                <p class="form-success" id="profileSuccess" style="display:none"></p>
+                <button type="submit" class="btn btn--primary"><span>Guardar perfil</span></button>
+              </form>
             </div>
 
             <div class="account-card">
+              <h3 class="account-section__title">Datos de envío</h3>
+              <p class="account-form__hint" style="margin-top:-4px;">Completá estos datos para agilizar tus compras. Podés editarlos cuando quieras.</p>
+              <form id="shippingForm" class="account-form">
+                <label class="form-field"><span>Nombre y apellido (receptor)</span><input type="text" name="fullName" id="shipFullName" class="form-input" placeholder="Quien recibe el pedido"></label>
+                <label class="form-field"><span>Teléfono / WhatsApp</span><input type="tel" name="phone" id="shipPhone" class="form-input" placeholder="Ej: 2611234567"></label>
+                <label class="form-field"><span>Dirección</span><input type="text" name="address" id="shipAddress" class="form-input" placeholder="Calle, número, piso/depto"></label>
+                <div class="form-grid">
+                  <label class="form-field"><span>Ciudad</span><input type="text" name="city" id="shipCity" class="form-input"></label>
+                  <label class="form-field"><span>Provincia</span><input type="text" name="province" id="shipProvince" class="form-input" placeholder="Ej: Mendoza"></label>
+                </div>
+                <label class="form-field"><span>Código postal</span><input type="text" name="postalCode" id="shipPostalCode" class="form-input"></label>
+                <p class="form-error" id="shippingError" style="display:none"></p>
+                <p class="form-success" id="shippingSuccess" style="display:none"></p>
+                <button type="submit" class="btn btn--primary"><span>Guardar datos de envío</span></button>
+              </form>
+            </div>
+
+            <div class="account-card">
+              <h3 class="account-section__title">Cambiar contraseña</h3>
+              <form id="passwordForm" class="account-form">
+                <label class="form-field"><span>Contraseña actual</span><input type="password" name="currentPassword" class="form-input" autocomplete="current-password"></label>
+                <label class="form-field"><span>Nueva contraseña</span><input type="password" name="newPassword" class="form-input" minlength="6" autocomplete="new-password"></label>
+                <label class="form-field"><span>Repetir nueva contraseña</span><input type="password" name="newPassword2" class="form-input" minlength="6" autocomplete="new-password"></label>
+                <p class="form-error" id="passwordError" style="display:none"></p>
+                <p class="form-success" id="passwordSuccess" style="display:none"></p>
+                <button type="submit" class="btn btn--outline"><span>Actualizar contraseña</span></button>
+              </form>
+            </div>
+
+            <div class="account-card account-card--wide">
               <h3 class="account-section__title">Mis pedidos</h3>
               <div id="myOrders"><p class="products__empty">Cargando pedidos...</p></div>
             </div>

@@ -2169,16 +2169,6 @@ body[data-page="nueva-coleccion"] .page-content {
 [data-theme="dark"] .payment-option{ background:#2A2222; border-color:#D4B88A; }
 [data-theme="dark"] .payment-option__name{ color:#F0E8E4; }
 
-/* Google sign-in */
-.account-auth__divider{ display:flex; align-items:center; gap:1rem; margin:1.25rem 0; color:#8a7f7c; font-size:.78rem; }
-.account-auth__divider::before,.account-auth__divider::after{ content:''; height:1px; background:rgba(91,24,36,.12); flex:1; }
-.google-signin-wrap{ display:flex; flex-direction:column; align-items:center; gap:.75rem; }
-.google-signin-note{ margin:0; font-size:.78rem; line-height:1.7; color:#7a6f6c; text-align:center; max-width:360px; }
-.google-signin-note code{ background:#efe7e1; padding:.1rem .35rem; font-size:.74rem; }
-[data-theme="dark"] .account-auth__divider{ color:#CFC2BC; }
-[data-theme="dark"] .account-auth__divider::before,[data-theme="dark"] .account-auth__divider::after{ background:rgba(240,232,228,.12); }
-[data-theme="dark"] .google-signin-note{ color:#CFC2BC; }
-[data-theme="dark"] .google-signin-note code{ background:#3a2f2f; color:#F0E8E4; }
 
 
 /* Product variants / gallery / toast / admin image manager */
@@ -2317,3 +2307,22 @@ body[data-page="nueva-coleccion"] .page-content {
 [data-theme="dark"] .account-check a{color:#E0C48D;}
 [data-theme="dark"] .account-badge{background:#3a302f;color:#D6CCCA;}
 [data-theme="dark"] .account-badge.is-ok{background:#2f3a31;color:#b7d6bf;}
+
+/* Account profile / avatar */
+.account-panel__identity{display:flex;align-items:center;gap:1rem;}
+.account-avatar{width:52px;height:52px;border-radius:50%;background:#efe7e1;border:1px solid rgba(91,24,36,.12);overflow:hidden;display:flex;align-items:center;justify-content:center;flex:0 0 52px;}
+.account-avatar img{width:100%;height:100%;object-fit:cover;display:block;}
+.account-avatar span{font-family:'Playfair Display',serif;font-size:1.1rem;color:#6B2532;display:flex;align-items:center;justify-content:center;width:100%;height:100%;}
+.account-avatar--lg{width:84px;height:84px;flex-basis:84px;}
+.account-avatar--lg span{font-size:1.6rem;}
+.account-avatar-upload{display:flex;align-items:center;gap:1rem;margin-bottom:1rem;flex-wrap:wrap;}
+.account-avatar-upload__controls{display:flex;flex-direction:column;gap:.5rem;align-items:flex-start;}
+.btn--sm{padding:.65rem 1rem;font-size:.72rem;}
+.account-verify__actions{display:flex;align-items:center;gap:1rem;flex-wrap:wrap;margin-top:1rem;}
+.account-card--wide{grid-column:1 / -1;}
+@media (max-width: 700px){
+  .account-panel__identity{align-items:flex-start;}
+  .account-avatar{width:46px;height:46px;flex-basis:46px;}
+}
+[data-theme="dark"] .account-avatar{background:#3a2f2f;border-color:rgba(240,232,228,.12);}
+[data-theme="dark"] .account-avatar span{color:#F0E8E4;}

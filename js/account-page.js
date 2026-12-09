@@ -11,24 +11,21 @@
   const logoutBtnVerify = document.getElementById('logoutBtnVerify');
   const adminLink = document.getElementById('adminLink');
 
-  const verifyCodeForm = document.getElementById('verifyCodeForm');
   const verifyError = document.getElementById('verifyError');
   const verifySuccess = document.getElementById('verifySuccess');
-  const resendCodeBtn = document.getElementById('resendCodeBtn');
+  const resendLinkBtn = document.getElementById('resendLinkBtn');
   const resendHint = document.getElementById('resendHint');
-  const completeProfileForm = document.getElementById('completeProfileForm');
-  const profileError = document.getElementById('profileError');
-  const verifyStepEmail = document.getElementById('verifyStepEmail');
-  const verifyStepProfile = document.getElementById('verifyStepProfile');
-  const verifyTitle = document.getElementById('verifyTitle');
-  const verifyText = document.getElementById('verifyText');
+  const devVerifyLinkWrap = document.getElementById('devVerifyLinkWrap');
+  const devVerifyLink = document.getElementById('devVerifyLink');
 
   let currentUser = null;
+  let pendingAvatarDataUrl = null;
 
   function showError(el, msg){ if(!el) return; el.textContent = msg; el.style.display='block'; }
   function clearError(el){ if(!el) return; el.textContent=''; el.style.display='none'; }
   function showSuccess(el,msg){ if(!el) return; el.textContent=msg; el.style.display='block'; }
-  function escapeHtml(str){ return String(str||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+  function clearSuccess(el){ if(!el) return; el.textContent=''; el.style.display='none'; }
+  function escapeHtml(str){ return String(str||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 
   // tabs
   document.querySelectorAll('[data-auth-tab]').forEach(btn => {
@@ -58,36 +55,33 @@
     authBox.style.display = 'none';
     panel.style.display = 'none';
     verifyBox.style.display = '';
-    clearError(verifyError); clearError(profileError);
-    verifySuccess.style.display='none';
+    clearError(verifyError); clearSuccess(verifySuccess);
+    const verifyText = document.getElementById('verifyText');
+    if (verifyText) verifyText.textContent = `Te enviamos un enlace de activación a ${user.email}. Abrilo para activar tu cuenta y poder comprar.`;
+    if (opts.devVerifyLink && devVerifyLink && devVerifyLinkWrap) {
+      devVerifyLink.href = opts.devVerifyLink;
+      devVerifyLinkWrap.style.display = 'block';
+    } else if (devVerifyLinkWrap) {
+      devVerifyLinkWrap.style.display = 'none';
+    }
+  }
 
-    const needsEmail = !user.emailVerified;
-    const needsProfile = !user.profileComplete;
+  function initial(name, email){
+    const src = (name || email || 'L').trim();
+    return (src[0] || 'L').toUpperCase();
+  }
 
-    if (needsEmail) {
-      verifyTitle.textContent = 'Verificá tu email';
-      verifyText.textContent = `Te enviamos un código de 6 dígitos a ${user.email}. Ingresalo para activar tu cuenta.`;
-      verifyStepEmail.style.display = '';
-      verifyStepProfile.style.display = 'none';
-      if (opts.devCode && resendHint) {
-        resendHint.textContent = `Modo prueba (sin email configurado): tu código es ${opts.devCode}`;
-        resendHint.style.display = 'block';
-      } else if (resendHint) {
-        resendHint.textContent = '';
-      }
-    } else if (needsProfile) {
-      verifyTitle.textContent = 'Completá tus datos';
-      verifyText.textContent = 'Para comprar de forma segura, necesitamos algunos datos. Solo te toma un minuto.';
-      verifyStepEmail.style.display = 'none';
-      verifyStepProfile.style.display = '';
-      // prefill
-      const setVal = (id, v) => { const el=document.getElementById(id); if(el && !el.value) el.value = v || ''; };
-      setVal('profileName', user.name || '');
-      setVal('profilePhone', user.phone || '');
-      setVal('profileDni', user.dni || '');
-      setVal('profileCity', user.city || '');
+  function applyAvatar(imgEl, fallbackEl, url, name, email){
+    const safe = String(url||'').trim();
+    if (safe) {
+      imgEl.src = safe;
+      imgEl.style.display = 'block';
+      fallbackEl.style.display = 'none';
     } else {
-      showLoggedIn(user);
+      imgEl.removeAttribute('src');
+      imgEl.style.display = 'none';
+      fallbackEl.textContent = initial(name, email);
+      fallbackEl.style.display = 'flex';
     }
   }
 
@@ -119,19 +113,27 @@
     } catch(e){ box.innerHTML = '<p class="products__empty">No se pudieron cargar los pedidos.</p>'; }
   }
 
-  function renderAccountData(user){
-    const box = document.getElementById('accountData');
-    if(!box) return;
-    const rows = [
-      ['Nombre', user.name],
-      ['Email', user.email],
-      ['Teléfono', user.phone || '-'],
-      ['DNI', user.dni || '-'],
-      ['Localidad', user.city || '-']
-    ];
-    box.innerHTML = rows.map(([k,v]) => `
-      <div class="account-data__row"><span class="account-data__k">${k}</span><span class="account-data__v">${escapeHtml(v || '-')}</span></div>
-    `).join('');
+  function fillProfileForms(user){
+    const set = (id, v) => { const el = document.getElementById(id); if(el) el.value = v || ''; };
+    set('profileName', user.name || '');
+    set('profileEmail', user.email || '');
+    set('shipFullName', user.fullName || '');
+    set('shipPhone', user.phone || '');
+    set('shipAddress', user.address || '');
+    set('shipCity', user.city || '');
+    set('shipProvince', user.province || '');
+    set('shipPostalCode', user.postalCode || '');
+
+    applyAvatar(
+      document.getElementById('accountAvatarImg'),
+      document.getElementById('accountAvatarFallback'),
+      user.avatarUrl, user.name, user.email
+    );
+    applyAvatar(
+      document.getElementById('avatarPreview'),
+      document.getElementById('avatarPreviewFallback'),
+      pendingAvatarDataUrl || user.avatarUrl, user.name, user.email
+    );
   }
 
   async function showLoggedIn(user){
@@ -142,19 +144,15 @@
     document.getElementById('accountName').textContent = user.name || 'Mi cuenta';
     document.getElementById('accountEmail').textContent = user.email || '';
     adminLink.style.display = user.role === 'admin' ? '' : 'none';
-
     const bV = document.getElementById('badgeVerified');
-    const bP = document.getElementById('badgeProfile');
-    if(bV){ bV.classList.toggle('is-ok', !!user.emailVerified); bV.textContent = user.emailVerified ? 'Email verificado' : 'Email sin verificar'; }
-    if(bP){ bP.classList.toggle('is-ok', !!user.profileComplete); bP.textContent = user.profileComplete ? 'Perfil completo' : 'Perfil incompleto'; }
-
-    renderAccountData(user);
+    if(bV){ bV.classList.toggle('is-ok', !!user.emailVerified); bV.textContent = user.emailVerified ? 'Cuenta activada' : 'Cuenta sin activar'; }
+    fillProfileForms(user);
     loadOrders();
   }
 
   function routeUser(user, opts={}){
     if(!user) return setLoggedOutUI();
-    if(!user.emailVerified || !user.profileComplete) return showVerifyUI(user, opts);
+    if(!user.emailVerified) return showVerifyUI(user, opts);
     return showLoggedIn(user);
   }
 
@@ -174,48 +172,24 @@
     const fd = new FormData(registerForm);
     const payload = Object.fromEntries(fd.entries());
     payload.acceptedTerms = !!fd.get('acceptedTerms');
+    if (payload.password !== payload.password2) { showError(registerError, 'Las contraseñas no coinciden.'); return; }
     try{
       const data = await LivoraStore.api('../api/auth/register', { method:'POST', body: JSON.stringify(payload) });
-      routeUser(data.user, { devCode: data.devCode });
+      routeUser(data.user, { devVerifyLink: data.devVerifyLink });
     } catch(err){ showError(registerError, err.message); }
   });
 
-  // Verify email
-  if (verifyCodeForm) verifyCodeForm.addEventListener('submit', async (e)=>{
-    e.preventDefault(); clearError(verifyError); verifySuccess.style.display='none';
-    const code = (document.getElementById('verifyCodeInput').value || '').replace(/[^0-9]/g,'');
-    if(code.length !== 6) return showError(verifyError, 'Ingresá el código de 6 dígitos.');
+  // Resend verification link
+  if (resendLinkBtn) resendLinkBtn.addEventListener('click', async ()=>{
+    clearError(verifyError); clearSuccess(verifySuccess);
+    resendLinkBtn.disabled = true;
     try{
-      const data = await LivoraStore.api('../api/auth/verify-email', { method:'POST', body: JSON.stringify({ code }) });
-      showSuccess(verifySuccess, '¡Email verificado!');
-      // if profile incomplete, show profile step
-      setTimeout(()=> routeUser(data.user), 500);
+      const data = await LivoraStore.api('../api/auth/resend-verification', { method:'POST', body:'{}' });
+      if (data.alreadyVerified) { showSuccess(verifySuccess, 'Tu cuenta ya está activada.'); const me = await LivoraStore.getMe(); routeUser(me || currentUser); return; }
+      showSuccess(verifySuccess, 'Te enviamos un nuevo enlace de activación.');
+      if (data.devVerifyLink && devVerifyLink && devVerifyLinkWrap) { devVerifyLink.href = data.devVerifyLink; devVerifyLinkWrap.style.display='block'; }
     } catch(err){ showError(verifyError, err.message); }
-  });
-
-  // Resend code
-  if (resendCodeBtn) resendCodeBtn.addEventListener('click', async ()=>{
-    clearError(verifyError); verifySuccess.style.display='none';
-    resendCodeBtn.disabled = true;
-    try{
-      const data = await LivoraStore.api('../api/auth/resend-code', { method:'POST', body:'{}' });
-      if (data.alreadyVerified) { showSuccess(verifySuccess, 'Tu email ya está verificado.'); routeUser((await LivoraStore.getMe()) || currentUser); return; }
-      showSuccess(verifySuccess, 'Te enviamos un nuevo código.');
-      if (data.devCode && resendHint) { resendHint.textContent = `Modo prueba (sin email configurado): tu código es ${data.devCode}`; resendHint.style.display='block'; }
-    } catch(err){ showError(verifyError, err.message); }
-    finally {
-      setTimeout(()=>{ resendCodeBtn.disabled = false; }, 3000);
-    }
-  });
-
-  // Complete profile
-  if (completeProfileForm) completeProfileForm.addEventListener('submit', async (e)=>{
-    e.preventDefault(); clearError(profileError);
-    const fd = new FormData(completeProfileForm);
-    try{
-      const data = await LivoraStore.api('../api/auth/complete-profile', { method:'POST', body: JSON.stringify(Object.fromEntries(fd.entries())) });
-      routeUser(data.user);
-    } catch(err){ showError(profileError, err.message); }
+    finally { setTimeout(()=>{ resendLinkBtn.disabled = false; }, 3000); }
   });
 
   async function logout(){
@@ -225,90 +199,112 @@
   if (logoutBtn) logoutBtn.addEventListener('click', logout);
   if (logoutBtnVerify) logoutBtnVerify.addEventListener('click', logout);
 
-  async function initGoogleSignIn(){
-    const wrap = document.getElementById('googleSignInWrap');
-    const btn = document.getElementById('googleSignInBtn');
-    const note = document.getElementById('googleSignInNote');
-    if(!wrap || !btn) return;
+  // Avatar handling (client-side data URL, stored on profile)
+  const avatarInput = document.getElementById('avatarInput');
+  const removeAvatarBtn = document.getElementById('removeAvatarBtn');
+  if (avatarInput) avatarInput.addEventListener('change', async (e)=>{
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    if (!/^image\//.test(file.type)) { alert('Elegí una imagen válida.'); return; }
+    if (file.size > 2 * 1024 * 1024) { alert('La imagen es muy grande (máximo 2MB).'); return; }
+    const dataUrl = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = reject;
+      reader.readAsDataURL(file);
+    }).catch(()=>null);
+    if (!dataUrl) return;
+    pendingAvatarDataUrl = String(dataUrl);
+    applyAvatar(document.getElementById('avatarPreview'), document.getElementById('avatarPreviewFallback'), pendingAvatarDataUrl, currentUser?.name, currentUser?.email);
+  });
+  if (removeAvatarBtn) removeAvatarBtn.addEventListener('click', ()=>{
+    pendingAvatarDataUrl = '';
+    applyAvatar(document.getElementById('avatarPreview'), document.getElementById('avatarPreviewFallback'), '', currentUser?.name, currentUser?.email);
+  });
 
-    function getClientId(){ return (window.LEVEECEIA_CONFIG && LEVEECEIA_CONFIG.googleClientId) || ''; }
+  // Save profile (name + avatar)
+  const profileForm = document.getElementById('profileForm');
+  if (profileForm) profileForm.addEventListener('submit', async (e)=>{
+    e.preventDefault(); clearError(document.getElementById('profileError')); clearSuccess(document.getElementById('profileSuccess'));
+    const name = document.getElementById('profileName').value.trim();
+    const payload = { name };
+    if (pendingAvatarDataUrl !== null) payload.avatarUrl = pendingAvatarDataUrl; // '' removes it
+    try{
+      const data = await LivoraStore.api('../api/auth/me', { method:'PUT', body: JSON.stringify(payload) });
+      currentUser = data.user;
+      pendingAvatarDataUrl = null;
+      fillProfileForms(currentUser);
+      document.getElementById('accountName').textContent = currentUser.name || 'Mi cuenta';
+      showSuccess(document.getElementById('profileSuccess'), 'Perfil guardado.');
+    } catch(err){ showError(document.getElementById('profileError'), err.message); }
+  });
 
-    async function setup(){
-      const clientId = getClientId();
-      if(!clientId){
-        if(note) note.style.display = 'block';
-        btn.innerHTML = '';
-        return;
-      }
-      if(note) note.style.display = 'none';
+  // Save shipping
+  const shippingForm = document.getElementById('shippingForm');
+  if (shippingForm) shippingForm.addEventListener('submit', async (e)=>{
+    e.preventDefault(); clearError(document.getElementById('shippingError')); clearSuccess(document.getElementById('shippingSuccess'));
+    const fd = new FormData(shippingForm);
+    try{
+      const data = await LivoraStore.api('../api/auth/me', { method:'PUT', body: JSON.stringify(Object.fromEntries(fd.entries())) });
+      currentUser = data.user;
+      fillProfileForms(currentUser);
+      showSuccess(document.getElementById('shippingSuccess'), 'Datos de envío guardados.');
+    } catch(err){ showError(document.getElementById('shippingError'), err.message); }
+  });
 
-      // load GSI script once
-      if(!window.google || !window.google.accounts || !window.google.accounts.id){
-        await new Promise((resolve, reject) => {
-          const existing = document.querySelector('script[data-gsi]');
-          if(existing){ existing.addEventListener('load', resolve); existing.addEventListener('error', reject); return; }
-          const s = document.createElement('script');
-          s.src = 'https://accounts.google.com/gsi/client';
-          s.async = true; s.defer = true; s.setAttribute('data-gsi','1');
-          s.onload = resolve; s.onerror = () => reject(new Error('No se pudo cargar Google Sign-In'));
-          document.head.appendChild(s);
-        }).catch(()=>{ if(note){ note.style.display='block'; note.textContent='No se pudo cargar Google Sign-In. Verificá tu conexión.'; } });
-      }
-      if(!window.google || !window.google.accounts || !window.google.accounts.id) return;
+  // Change password
+  const passwordForm = document.getElementById('passwordForm');
+  if (passwordForm) passwordForm.addEventListener('submit', async (e)=>{
+    e.preventDefault(); clearError(document.getElementById('passwordError')); clearSuccess(document.getElementById('passwordSuccess'));
+    const fd = new FormData(passwordForm);
+    const payload = Object.fromEntries(fd.entries());
+    if (payload.newPassword !== payload.newPassword2) { showError(document.getElementById('passwordError'), 'Las contraseñas nuevas no coinciden.'); return; }
+    try{
+      await LivoraStore.api('../api/auth/me', { method:'PUT', body: JSON.stringify(payload) });
+      passwordForm.reset();
+      showSuccess(document.getElementById('passwordSuccess'), 'Contraseña actualizada.');
+    } catch(err){ showError(document.getElementById('passwordError'), err.message); }
+  });
 
-      window.google.accounts.id.initialize({
-        client_id: clientId,
-        callback: async (response) => {
-          clearError(loginError); clearError(registerError);
-          try{
-            const data = await LivoraStore.api('../api/auth/google', {
-              method:'POST',
-              body: JSON.stringify({ credential: response.credential })
-            });
-            // Google verifies email; but we may need profile completion (DNI/localidad/teléfono)
-            routeUser(data.user);
-          } catch(err){
-            showError(loginError, err.message || 'No se pudo iniciar sesión con Google');
-          }
-        },
-        ux_mode: 'popup'
-      });
-
-      btn.innerHTML = '';
-      window.google.accounts.id.renderButton(btn, {
-        theme: 'outline',
-        size: 'large',
-        shape: 'rectangular',
-        text: 'continue_with',
-        logo_alignment: 'left',
-        width: 320
-      });
+  async function handleVerifyTokenFromUrl(){
+    const params = new URLSearchParams(location.search);
+    const token = params.get('verify');
+    if(!token) return false;
+    // Clean URL early to avoid re-trigger
+    const clean = location.pathname;
+    try{
+      const data = await LivoraStore.api('../api/auth/verify-email?token=' + encodeURIComponent(token));
+      window.history.replaceState({}, '', clean);
+      // reload user (session may have been set by server)
+      const me = await LivoraStore.getMe();
+      showSuccess(verifySuccess, '¡Tu cuenta fue activada! Ya podés comprar.');
+      routeUser(me || data.user);
+      return true;
+    } catch(err){
+      window.history.replaceState({}, '', clean);
+      // show error in whichever box is visible
+      const me = await LivoraStore.getMe();
+      routeUser(me);
+      const target = (!me || !me.emailVerified) ? verifyError : document.getElementById('profileError');
+      showError(target || verifyError, err.message || 'No se pudo activar la cuenta.');
+      return true;
     }
-
-    if(getClientId()) setup();
-    window.addEventListener('livora:config', setup);
-    setTimeout(setup, 800);
   }
 
   (async ()=>{
-    // If redirected from checkout with reason
     const params = new URLSearchParams(location.search);
     const reason = params.get('reason');
+    const didVerify = await handleVerifyTokenFromUrl();
+    if (didVerify) return;
     const user = await LivoraStore.getMe();
     if(user) {
       routeUser(user);
-      if (reason === 'verify') {
-        // focus verify
-        const code = document.getElementById('verifyCodeInput'); if(code) code.focus();
-      }
     } else {
       setLoggedOutUI();
       if (reason === 'login') {
         showError(loginError, 'Iniciá sesión o creá tu cuenta para continuar con la compra.');
-        // scroll to auth
         authBox.scrollIntoView({behavior:'smooth', block:'start'});
       }
     }
-    initGoogleSignIn();
   })();
 })();

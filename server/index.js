@@ -2,7 +2,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
-const { PORT, HOST, BASE_URL, UPLOADS_DIR, ADMIN_EMAIL, ADMIN_PASSWORD, MP_ACCESS_TOKEN, GOOGLE_CLIENT_ID } = require('./config');
+const { PORT, HOST, BASE_URL, UPLOADS_DIR, ADMIN_EMAIL, ADMIN_PASSWORD, MP_ACCESS_TOKEN } = require('./config');
 const dbm = require('./db');
 const auth = require('./auth');
 const { json, badRequest, notFound, readJson, readBody, parseUrl, match, serveFile, parseMultipart, safeFilename, slugify } = require('./utils');
@@ -30,10 +30,7 @@ function seed() {
         passwordHash: auth.hashPassword(ADMIN_PASSWORD),
         role: 'admin',
         phone: '',
-        dni: '',
-        city: '',
         emailVerified: true,
-        profileComplete: true,
         createdAt: dbm.now()
       });
       console.log(`[seed] Admin creado: ${adminEmail}`);
@@ -184,7 +181,6 @@ const server = http.createServer(async (req, res) => {
         facebook: s.facebook, email: s.email, phone: s.phone, address: s.address,
         freeShippingMin: s.freeShippingMin, shippingFlat: s.shippingFlat, announcement: s.announcement,
         mpEnabled: !!(s.mercadoPagoAccessToken || MP_ACCESS_TOKEN),
-        googleClientId: GOOGLE_CLIENT_ID || '',
         promoBannerEnabled: !!s.promoBannerEnabled,
         promoBannerText: s.promoBannerText || '',
         promoBannerLink: s.promoBannerLink || '',
@@ -203,26 +199,29 @@ const server = http.createServer(async (req, res) => {
       const name = String(body.name || '').trim();
       const email = String(body.email || '').trim().toLowerCase();
       const password = String(body.password || '');
-      const phone = String(body.phone || '').trim();
-      const dni = auth.normalizeDni(body.dni);
-      const city = String(body.city || '').trim();
+      const password2 = String(body.password2 || body.passwordConfirm || '');
       const acceptedTerms = !!body.acceptedTerms;
 
-      if (name.length < 5 || !name.includes(' ')) return badRequest(res, 'Ingresá tu nombre y apellido completo');
+      if (name.length < 2) return badRequest(res, 'Ingresá tu nombre de usuario');
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return badRequest(res, 'Email inválido');
       if (password.length < 6) return badRequest(res, 'La contraseña debe tener al menos 6 caracteres');
-      if (dni.length < 7 || dni.length > 9) return badRequest(res, 'Ingresá un DNI válido');
-      if (city.length < 2) return badRequest(res, 'Ingresá tu localidad');
-      if (phone.replace(/[^0-9]/g,'').length < 8) return badRequest(res, 'Ingresá un teléfono válido');
+      if (password !== password2) return badRequest(res, 'Las contraseñas no coinciden');
       if (!acceptedTerms) return badRequest(res, 'Tenés que aceptar los términos para crear la cuenta');
 
       const db = dbm.readDb();
-      if (db.users.find(u => u.email === email)) return badRequest(res, 'Ya existe una cuenta con ese email');
-      if (db.users.find(u => auth.normalizeDni(u.dni) === dni)) return badRequest(res, 'Ya existe una cuenta registrada con ese DNI');
+      if (db.users.find(u => (u.email||'').toLowerCase() === email)) return badRequest(res, 'Ya existe una cuenta con ese email');
 
       const user = {
         id: dbm.uid('usr_'),
-        name, email, phone, dni, city,
+        name,
+        fullName: '',
+        email,
+        phone: '',
+        address: '',
+        city: '',
+        province: '',
+        postalCode: '',
+        avatarUrl: '',
         passwordHash: auth.hashPassword(password),
         role: 'customer',
         provider: 'local',
@@ -231,21 +230,23 @@ const server = http.createServer(async (req, res) => {
         createdAt: dbm.now(),
         updatedAt: dbm.now()
       };
-      const code = auth.setVerificationCode(user, 15);
+      const token = auth.setVerificationToken(user, 60);
       db.users.push(user);
       dbm.writeDb(db);
 
+      const base = (BASE_URL || (`http://${HOST}:${PORT}`)).replace(/\/$/, '');
+      const link = `${base}/pages/cuenta.html?verify=${encodeURIComponent(token)}`;
       try {
-        const mail = mailer.verificationEmail({ name, code });
+        const mail = mailer.verificationEmail({ name, link });
         await mailer.sendEmail({ to: email, subject: mail.subject, html: mail.html, text: mail.text });
       } catch (err) {
         console.error('[register] email send failed:', err.message);
-        // keep account created; user can resend code
+        // keep account created; user can resend link
       }
 
       const session = auth.createSession(user.id);
       setSessionCookie(res, session.token);
-      return json(res, 201, { user: auth.sanitizeUser(user), requiresVerification: true, devCode: (!process.env.RESEND_API_KEY ? code : undefined) });
+      return json(res, 201, { user: auth.sanitizeUser(user), requiresVerification: true, devVerifyLink: ((!process.env.RESEND_API_KEY && !process.env.BREVO_API_KEY) ? link : undefined) });
     }
 
     if (method === 'POST' && p === '/api/auth/login') {
@@ -260,144 +261,59 @@ const server = http.createServer(async (req, res) => {
       return json(res, 200, { user: auth.sanitizeUser(user), token: session.token });
     }
 
-    if (method === 'POST' && p === '/api/auth/verify-email') {
-      const a = auth.requireAuth(req, res); if (!a) return;
-      const body = await readJson(req);
-      const code = String(body.code || '').replace(/[^0-9]/g, '').trim();
-      if (code.length !== 6) return badRequest(res, 'Ingresá el código de 6 dígitos');
-      let result, sanitized;
+    if ((method === 'GET' || method === 'POST') && p === '/api/auth/verify-email') {
+      let token = String(url.searchParams.get('token') || '').trim();
+      if (!token && method === 'POST') { try { const b = await readJson(req); token = String(b.token || '').trim(); } catch(e){} }
+      if (!token) return badRequest(res, 'Falta el token de verificación');
+      let result, sanitized, userId;
       dbm.update(db => {
-        const user = db.users.find(u => u.id === a.user.id);
-        if (!user) return;
-        result = auth.verifyCodeForUser(user, code);
+        const user = db.users.find(u => u.verifyTokenHash && auth.hashToken(token) === u.verifyTokenHash);
+        if (!user) { result = { ok: false, reason: 'El enlace de verificación no es válido o ya fue usado.' }; return; }
+        userId = user.id;
+        result = auth.verifyTokenForUser(user, token);
         if (result.ok) { user.updatedAt = dbm.now(); }
         sanitized = auth.sanitizeUser(user);
       });
       if (!result || !result.ok) return badRequest(res, (result && result.reason) || 'No se pudo verificar');
+      // if the user is already logged in keep session; also allow activation from email by creating session
+      const existing = auth.getAuth(req);
+      if (!existing || existing.user.id !== userId) {
+        const session = auth.createSession(userId);
+        setSessionCookie(res, session.token);
+      }
       return json(res, 200, { ok: true, user: sanitized });
     }
 
-    if (method === 'POST' && p === '/api/auth/resend-code') {
+    if (method === 'POST' && (p === '/api/auth/resend-verification' || p === '/api/auth/resend-code')) {
       const a = auth.requireAuth(req, res); if (!a) return;
       let out = { ok: false };
-      let userEmail, userName, code;
+      let userEmail, userName, token;
       dbm.update(db => {
         const user = db.users.find(u => u.id === a.user.id);
         if (!user) return;
         if (user.emailVerified) { out = { ok: true, already: true }; return; }
         const last = user.verificationSentAt ? new Date(user.verificationSentAt).getTime() : 0;
-        if (Date.now() - last < 60 * 1000) { out = { ok: false, error: 'Esperá un minuto antes de pedir otro código.' }; return; }
-        code = auth.setVerificationCode(user, 15);
+        if (Date.now() - last < 60 * 1000) { out = { ok: false, error: 'Esperá un minuto antes de pedir otro enlace.' }; return; }
+        token = auth.setVerificationToken(user, 60);
         user.updatedAt = dbm.now();
         userEmail = user.email; userName = user.name;
         out = { ok: true };
       });
       if (!out.ok) return badRequest(res, out.error || 'No se pudo reenviar');
       if (out.already) return json(res, 200, { ok: true, alreadyVerified: true });
+      const base = (BASE_URL || (`http://${HOST}:${PORT}`)).replace(/\/$/, '');
+      const link = `${base}/pages/cuenta.html?verify=${encodeURIComponent(token)}`;
       try {
-        const mail = mailer.verificationEmail({ name: userName, code });
+        const mail = mailer.verificationEmail({ name: userName, link });
         await mailer.sendEmail({ to: userEmail, subject: mail.subject, html: mail.html, text: mail.text });
       } catch (err) {
         console.error('[resend] email failed:', err.message);
         return json(res, 500, { error: 'No se pudo enviar el email. Intentá de nuevo.' });
       }
-      return json(res, 200, { ok: true, devCode: (!process.env.RESEND_API_KEY ? code : undefined) });
+      return json(res, 200, { ok: true, devVerifyLink: ((!process.env.RESEND_API_KEY && !process.env.BREVO_API_KEY) ? link : undefined) });
     }
 
-    if (method === 'POST' && p === '/api/auth/complete-profile') {
-      const a = auth.requireAuth(req, res); if (!a) return;
-      const body = await readJson(req);
-      const name = String(body.name || '').trim();
-      const phone = String(body.phone || '').trim();
-      const dni = auth.normalizeDni(body.dni);
-      const city = String(body.city || '').trim();
-
-      if (name.length < 5 || !name.includes(' ')) return badRequest(res, 'Ingresá tu nombre y apellido completo');
-      if (dni.length < 7 || dni.length > 9) return badRequest(res, 'Ingresá un DNI válido');
-      if (city.length < 2) return badRequest(res, 'Ingresá tu localidad');
-      if (phone.replace(/[^0-9]/g,'').length < 8) return badRequest(res, 'Ingresá un teléfono válido');
-
-      let sanitized, conflict = null;
-      dbm.update(db => {
-        const other = db.users.find(u => auth.normalizeDni(u.dni) === dni && u.id !== a.user.id);
-        if (other) { conflict = 'Ya existe una cuenta registrada con ese DNI'; return; }
-        const user = db.users.find(u => u.id === a.user.id);
-        if (!user) return;
-        user.name = name;
-        user.phone = phone;
-        user.dni = dni;
-        user.city = city;
-        user.updatedAt = dbm.now();
-        sanitized = auth.sanitizeUser(user);
-      });
-      if (conflict) return badRequest(res, conflict);
-      return json(res, 200, { user: sanitized });
-    }
-
-    // Google Sign-In (ID token from Google Identity Services)
-    if (method === 'POST' && p === '/api/auth/google') {
-      const body = await readJson(req);
-      const credential = String(body.credential || '').trim();
-      if (!credential) return badRequest(res, 'Falta credential de Google');
-      const googleClientId = GOOGLE_CLIENT_ID;
-      if (!googleClientId) return badRequest(res, 'Google login no está configurado (falta GOOGLE_CLIENT_ID en el servidor)');
-
-      // Verify token with Google tokeninfo endpoint (no external libs)
-      let payload;
-      try {
-        const vr = await fetch('https://oauth2.googleapis.com/tokeninfo?id_token=' + encodeURIComponent(credential));
-        payload = await vr.json();
-        if (!vr.ok) return json(res, 401, { error: 'Token de Google inválido' });
-      } catch (e) {
-        return json(res, 502, { error: 'No se pudo verificar con Google' });
-      }
-
-      const aud = payload.aud;
-      const email = String(payload.email || '').toLowerCase().trim();
-      const emailVerified = String(payload.email_verified) === 'true';
-      const name = String(payload.name || payload.given_name || 'Usuario').trim();
-      const picture = String(payload.picture || '').trim();
-      const sub = String(payload.sub || '').trim();
-
-      if (aud !== googleClientId) return json(res, 401, { error: 'Token de Google no corresponde a esta tienda' });
-      if (!email || !emailVerified) return json(res, 401, { error: 'El email de Google no está verificado' });
-
-      const db = dbm.readDb();
-      let user = db.users.find(u => u.email === email);
-      if (!user) {
-        user = {
-          id: dbm.uid('usr_'),
-          name,
-          email,
-          phone: '',
-          dni: '',
-          city: '',
-          passwordHash: '',
-          role: 'customer',
-          provider: 'google',
-          googleSub: sub,
-          picture,
-          emailVerified: true, // verified by Google
-          verifiedAt: dbm.now(),
-          acceptedTermsAt: dbm.now(),
-          createdAt: dbm.now(),
-          updatedAt: dbm.now()
-        };
-        db.users.push(user);
-      } else {
-        user.name = user.name || name;
-        if (!user.provider) user.provider = 'google';
-        if (!user.googleSub) user.googleSub = sub;
-        if (picture) user.picture = picture;
-        // if they previously had an unverified local account with same email, mark verified because Google proved ownership
-        if (!user.emailVerified) { user.emailVerified = true; user.verifiedAt = dbm.now(); }
-        user.updatedAt = dbm.now();
-      }
-      dbm.writeDb(db);
-      const session = auth.createSession(user.id);
-      setSessionCookie(res, session.token);
-      return json(res, 200, { user: auth.sanitizeUser(user), token: session.token, needsProfile: !auth.isProfileComplete(user) });
-    }
+    // (Google login eliminado a pedido)
 
     if (method === 'POST' && p === '/api/auth/logout') {
       const token = auth.getTokenFromReq(req);
@@ -415,18 +331,39 @@ const server = http.createServer(async (req, res) => {
     if (method === 'PUT' && p === '/api/auth/me') {
       const a = auth.requireAuth(req, res); if (!a) return;
       const body = await readJson(req);
-      let updated;
+      let updated, err = null;
       dbm.update(db => {
         const u = db.users.find(x => x.id === a.user.id);
         if (!u) return;
-        if (body.name) u.name = String(body.name).trim().slice(0, 80);
-        if (body.phone !== undefined) u.phone = String(body.phone).trim().slice(0, 40);
-        if (body.password) {
-          if (String(body.password).length < 6) throw new Error('La contraseña debe tener al menos 6 caracteres');
-          u.passwordHash = auth.hashPassword(String(body.password));
+        if (body.name !== undefined) {
+          const name = String(body.name).trim().slice(0, 80);
+          if (name.length < 2) { err = 'Ingresá tu nombre de usuario'; return; }
+          u.name = name;
         }
+        if (body.fullName !== undefined) u.fullName = String(body.fullName).trim().slice(0, 120);
+        if (body.phone !== undefined) u.phone = String(body.phone).trim().slice(0, 40);
+        if (body.address !== undefined) u.address = String(body.address).trim().slice(0, 160);
+        if (body.city !== undefined) u.city = String(body.city).trim().slice(0, 80);
+        if (body.province !== undefined) u.province = String(body.province).trim().slice(0, 80);
+        if (body.postalCode !== undefined) u.postalCode = String(body.postalCode).trim().slice(0, 20);
+        if (body.avatarUrl !== undefined) u.avatarUrl = String(body.avatarUrl).trim().slice(0, 500);
+
+        if (body.newPassword) {
+          const newPw = String(body.newPassword);
+          const newPw2 = String(body.newPassword2 || body.newPasswordConfirm || '');
+          if (newPw.length < 6) { err = 'La contraseña nueva debe tener al menos 6 caracteres'; return; }
+          if (newPw !== newPw2) { err = 'Las contraseñas nuevas no coinciden'; return; }
+          // if user has a password, require current
+          if (u.passwordHash) {
+            const current = String(body.currentPassword || '');
+            if (!current || !auth.verifyPassword(current, u.passwordHash)) { err = 'La contraseña actual es incorrecta'; return; }
+          }
+          u.passwordHash = auth.hashPassword(newPw);
+        }
+        u.updatedAt = dbm.now();
         updated = auth.sanitizeUser(u);
       });
+      if (err) return badRequest(res, err);
       return json(res, 200, { user: updated });
     }
 
@@ -654,27 +591,25 @@ const server = http.createServer(async (req, res) => {
       const authInfo = auth.getAuth(req);
       if (!authInfo) return json(res, 401, { error: 'Tenés que iniciar sesión para comprar.', code: 'AUTH_REQUIRED' });
 
-      // Reload full user from DB for up-to-date verification/profile status
+      // Reload full user from DB for up-to-date verification status
       const dbFresh = dbm.readDb();
       const fullUser = dbFresh.users.find(u => u.id === authInfo.user.id);
       if (!fullUser) return json(res, 401, { error: 'Sesión inválida. Iniciá sesión de nuevo.', code: 'AUTH_REQUIRED' });
-      if (!fullUser.emailVerified) return json(res, 403, { error: 'Tenés que verificar tu email antes de comprar. Revisá tu código de verificación en Mi cuenta.', code: 'EMAIL_NOT_VERIFIED' });
-      if (!auth.isProfileComplete(fullUser)) return json(res, 403, { error: 'Completá tu perfil (nombre completo, DNI, teléfono y localidad) antes de comprar.', code: 'PROFILE_INCOMPLETE' });
+      if (!fullUser.emailVerified) return json(res, 403, { error: 'Tenés que activar tu cuenta antes de comprar. Revisá tu email (te enviamos un enlace de activación).', code: 'EMAIL_NOT_VERIFIED' });
 
       const customer = body.customer || {};
-      const name = String(customer.name || fullUser.name || '').trim();
+      const name = String(customer.name || fullUser.fullName || fullUser.name || '').trim();
       const email = String(customer.email || fullUser.email || '').trim().toLowerCase();
       const phone = String(customer.phone || fullUser.phone || '').trim();
-      const dni = auth.normalizeDni(customer.dni || fullUser.dni || '');
       const city = String(customer.city || fullUser.city || '').trim();
-      const address = String(customer.address || '').trim();
-      const province = String(customer.province || '').trim();
-      const postalCode = String(customer.postalCode || '').trim();
+      const address = String(customer.address || fullUser.address || '').trim();
+      const province = String(customer.province || fullUser.province || '').trim();
+      const postalCode = String(customer.postalCode || fullUser.postalCode || '').trim();
       const notes = String(customer.notes || '').trim();
       const itemsIn = Array.isArray(body.items) ? body.items : [];
       if (!name || !email || !phone || !address || !city || !province) return badRequest(res, 'Completá los datos de contacto y envío');
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return badRequest(res, 'Email inválido');
-      if (dni && (dni.length < 7 || dni.length > 9)) return badRequest(res, 'DNI inválido');
+      if (phone.replace(/[^0-9]/g,'').length < 8) return badRequest(res, 'Ingresá un teléfono válido');
       if (!itemsIn.length) return badRequest(res, 'El carrito está vacío');
 
       const db = dbm.readDb();
@@ -700,7 +635,7 @@ const server = http.createServer(async (req, res) => {
         id: dbm.uid('ord_'),
         number: 'L' + Date.now().toString().slice(-8),
         userId: userAuth ? userAuth.user.id : null,
-        customer: { name, email, phone, dni, address, city, province, postalCode, notes },
+        customer: { name, email, phone, address, city, province, postalCode, notes },
         items: orderItems,
         subtotal, shippingCost, total,
         status: 'pendiente',
