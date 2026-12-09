@@ -139,6 +139,10 @@ function renderProductCard(product, basePath = '', options = {}) {
   const badgeHTML = product.badge
     ? `<span class="product-card__badge ${badgeClass}">${product.badge}</span>`
     : '';
+  const hasDiscount = product.oldPrice && Number(product.oldPrice) > Number(product.price);
+  const discountHTML = (!hidePrices && hasDiscount)
+    ? `<span class="product-card__badge product-card__badge--discount">-${Math.round((1 - (Number(product.price)/Number(product.oldPrice))) * 100)}%</span>`
+    : '';
   const quickViewLabel = typeof t === 'function' ? t('quickView') : 'Vista rápida';
   const catalogLabel = typeof t === 'function' ? t('viewInCatalog') : 'Ver en la tienda →';
   const consultLabel = typeof t === 'function' ? t('consultWhatsApp') : 'Consultar por WhatsApp →';
@@ -204,26 +208,60 @@ function initStoreBanners() {
     const promoText = document.getElementById('promoBannerText');
     const promoLink = document.getElementById('promoBannerLink');
     const promoClose = document.getElementById('promoBannerClose');
-    if (!promo || !promoText || !promoLink) return;
-
-    const enabled = !!cfg.promoBannerEnabled && !!(cfg.promoBannerText && cfg.promoBannerText.trim());
-    const hidden = localStorage.getItem('livora_promo_closed') === (cfg.promoBannerText || '');
-    if (enabled && !hidden) {
-      promoText.textContent = cfg.promoBannerText;
-      const href = cfg.promoBannerLink || (document.body.dataset.base || '') + 'pages/tienda.html';
-      promoLink.setAttribute('href', href);
-      promo.style.display = '';
-    } else {
-      promo.style.display = 'none';
-    }
-    if (promoClose && !promoClose.dataset.bound) {
-      promoClose.dataset.bound = '1';
-      promoClose.addEventListener('click', () => {
-        localStorage.setItem('livora_promo_closed', (window.LEVEECEIA_CONFIG && window.LEVEECEIA_CONFIG.promoBannerText) || '1');
+    if (promo && promoText && promoLink) {
+      const enabled = !!cfg.promoBannerEnabled && !!(cfg.promoBannerText && cfg.promoBannerText.trim());
+      const hidden = localStorage.getItem('livora_promo_closed') === (cfg.promoBannerText || '');
+      if (enabled && !hidden) {
+        promoText.textContent = cfg.promoBannerText;
+        const href = cfg.promoBannerLink || (document.body.dataset.base || '') + 'pages/tienda.html';
+        promoLink.setAttribute('href', href);
+        promo.style.display = '';
+      } else {
         promo.style.display = 'none';
-      });
+      }
+      if (promoClose && !promoClose.dataset.bound) {
+        promoClose.dataset.bound = '1';
+        promoClose.addEventListener('click', () => {
+          localStorage.setItem('livora_promo_closed', (window.LEVEECEIA_CONFIG && window.LEVEECEIA_CONFIG.promoBannerText) || '1');
+          promo.style.display = 'none';
+        });
+      }
     }
+
+    renderDynamicBanners(cfg);
   };
   apply();
   window.addEventListener('livora:config', apply);
+}
+
+function renderDynamicBanners(cfg) {
+  const base = document.body.dataset.base || '';
+  const page = document.body.dataset.page || '';
+  const placement = page === 'tienda' ? 'shop' : (page === 'inicio' ? 'home' : null);
+  if (!placement) return;
+  const mount = document.getElementById('dynamicBanners');
+  if (!mount) return;
+  const banners = (Array.isArray(cfg.banners) ? cfg.banners : [])
+    .filter(b => b && b.active !== false && (b.placement === placement || b.placement === 'both'))
+    .sort((a,b)=> Number(a.sort||0)-Number(b.sort||0));
+  if (!banners.length) { mount.innerHTML = ''; mount.style.display = 'none'; return; }
+  mount.style.display = '';
+  const resolve = (u) => {
+    if (!u) return '';
+    if (/^https?:\/\//.test(u) || u.startsWith('/')) return u;
+    return base + u.replace(/^\.?\//,'');
+  };
+  mount.innerHTML = `<div class="store-banners">${banners.map(b => {
+    const href = b.link ? resolve(b.link) : '';
+    const img = resolve(b.image);
+    const inner = `
+      ${img ? `<img class="store-banners__img" src="${img}" alt="${(b.title||'Banner LIVORA').replace(/"/g,'&quot;')}" loading="lazy">` : ''}
+      <div class="store-banners__overlay"></div>
+      <div class="store-banners__content">
+        ${b.title ? `<p class="store-banners__eyebrow">LIVORA</p><h3 class="store-banners__title">${b.title}</h3>` : ''}
+        ${b.subtitle ? `<p class="store-banners__subtitle">${b.subtitle}</p>` : ''}
+        ${b.cta ? `<span class="store-banners__cta">${b.cta}</span>` : ''}
+      </div>`;
+    return href ? `<a class="store-banners__item" href="${href}">${inner}</a>` : `<div class="store-banners__item">${inner}</div>`;
+  }).join('')}</div>`;
 }

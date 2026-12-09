@@ -16,6 +16,10 @@ const EMPTY_DB = {
     email: 'hola@livora.com',
     phone: '+54 11 1234-5678',
     address: 'Mendoza, Argentina',
+    city: 'Mendoza',
+    province: 'Mendoza',
+    aboutText: 'LIVORA es una marca pensada para mujeres que eligen sentirse únicas. Seleccionamos piezas y productos con estética, calidad y detalle.',
+    aboutMission: 'Acercarte una experiencia de compra simple, linda y confiable, con productos que te hagan sentir bien.',
     freeShippingMin: 120000,
     shippingFlat: 6000,
     mercadoPagoAccessToken: '',
@@ -32,7 +36,8 @@ const EMPTY_DB = {
       { id: 'portacosmeticos', name: 'Portacosméticos', subcategories: ['Neceser', 'Organizadores', 'Estuches'] },
       { id: 'maquillaje', name: 'Maquillaje', subcategories: ['Labiales', 'Gloss', 'Sets'] },
       { id: 'accesorios', name: 'Accesorios', subcategories: ['Billeteras', 'Carteras', 'Bolsos', 'Otros'] }
-    ]
+    ],
+    banners: []
   }
 };
 

@@ -1,16 +1,23 @@
+
 (function(){
   const gate = document.getElementById('adminGate');
   const app = document.getElementById('adminApp');
   if(!gate || !app) return;
 
-  function showError(el,msg){ el.textContent=msg; el.style.display='block'; }
-  function clearError(el){ el.textContent=''; el.style.display='none'; }
+  function showError(el,msg){ if(!el) return; el.textContent=msg; el.style.display='block'; }
+  function clearError(el){ if(!el) return; el.textContent=''; el.style.display='none'; }
   function imgSrc(src){ if(!src) return '../assets/images/placeholder-conjunto.svg'; if(/^https?:\/\//.test(src)||src.startsWith('/')) return src; return '../'+src.replace(/^\.\//,''); }
   function money(n){ return Number(n||0).toLocaleString('es-AR',{style:'currency',currency:'ARS',maximumFractionDigits:0}); }
   function escapeHtml(str){ return String(str||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+  function fmtDate(iso){ try { return new Date(iso).toLocaleString('es-AR',{dateStyle:'medium', timeStyle:'short'}); } catch { return iso || '-'; } }
+  function statusLabel(s){ return ({pendiente:'Pendiente',pagado:'Pagado',enviado:'Enviado',entregado:'Entregado',cancelado:'Cancelado'})[s]||s||'-'; }
+  function statusClass(s){ return ({pendiente:'is-pending',pagado:'is-ok',enviado:'is-info',entregado:'is-ok',cancelado:'is-off'})[s]||''; }
 
   let categories = [];
-  let imageList = [];
+  let productsCache = [];
+  let ordersCache = [];
+  let bannersCache = [];
+  let settingsCache = {};
 
   async function ensureAdmin(){
     const user = await LivoraStore.getMe();
@@ -19,341 +26,579 @@
       return null;
     }
     if(user.role !== 'admin'){
-      gate.innerHTML = `<div class="admin-gate__box"><p class="products__empty">Tu cuenta no tiene permisos de administrador.</p><a class="btn btn--outline" href="cuenta.html"><span>Volver a mi cuenta</span></a></div>`;
+      gate.innerHTML = `<div class="admin-gate__box"><p class="products__empty">Tu cuenta no tiene permisos de administrador.</p><p class="admin-help" style="text-align:center">Iniciaste sesión como <strong>${escapeHtml(user.email)}</strong>.</p><a class="btn btn--outline" href="cuenta.html"><span>Ir a mi cuenta</span></a></div>`;
       return null;
     }
     gate.style.display='none';
-    app.style.display='';
+    app.style.display='block';
     return user;
   }
 
-  // Tabs
-  document.querySelectorAll('[data-admin-tab]').forEach(btn=>{
-    btn.addEventListener('click', ()=>{
-      document.querySelectorAll('[data-admin-tab]').forEach(b=>b.classList.remove('is-active'));
-      btn.classList.add('is-active');
-      const tab = btn.getAttribute('data-admin-tab');
-      document.querySelectorAll('.admin-panel').forEach(p=>p.style.display = p.id === 'adminTab-'+tab ? '' : 'none');
-    });
-  });
+  // ---- Tabs ----
+  const tabs = Array.from(document.querySelectorAll('[data-admin-tab]'));
+  const panels = Array.from(document.querySelectorAll('.admin-panel'));
+  function goTab(name){
+    tabs.forEach(t=>t.classList.toggle('is-active', t.dataset.adminTab === name));
+    panels.forEach(p=>p.classList.toggle('is-active', p.id === `adminTab-${name}`));
+  }
+  tabs.forEach(t => t.addEventListener('click', () => goTab(t.dataset.adminTab)));
+  document.querySelectorAll('[data-go-tab]').forEach(b=> b.addEventListener('click', ()=>{ goTab(b.dataset.goTab); if(b.dataset.goTab==='products') openProductForm(); }));
 
-  // ---- Categories (for product form) ----
-  const pCategory = document.getElementById('pCategory');
-  const pSubcategory = document.getElementById('pSubcategory');
-  const pLine = document.getElementById('pLine');
-
-  function lineForCategoryName(name){
-    const n = (name||'').toLowerCase();
-    if(n.includes('lencer')) return 'lenceria';
-    if(n.includes('portacos')) return 'portacosmeticos';
-    if(n.includes('maquill')) return 'maquillaje';
-    if(n.includes('accesor') || n.includes('bolso') || n.includes('cartera') || n.includes('bille')) return 'accesorios';
-    return 'otro';
+  // ---- Shared upload helper ----
+  async function uploadFiles(fileList){
+    const files = Array.from(fileList || []).filter(f=>f && f.type && f.type.startsWith('image/'));
+    if(!files.length) throw new Error('Seleccioná al menos una imagen válida.');
+    const fd = new FormData();
+    files.forEach(f=>fd.append('images', f, f.name));
+    const res = await fetch('../api/admin/upload', { method:'POST', body: fd, credentials:'same-origin' });
+    const data = await res.json().catch(()=> ({}));
+    if(!res.ok) throw new Error(data.error || 'No se pudieron subir las imágenes');
+    return data.files || [];
   }
 
-  function fillCategorySelects(selectedCat, selectedSub){
-    if(!pCategory) return;
-    pCategory.innerHTML = categories.map(c => `<option value="${escapeHtml(c.name)}">${escapeHtml(c.name)}</option>`).join('') + `<option value="Otro">Otro</option>`;
-    if(selectedCat) pCategory.value = selectedCat;
-    syncSubcategories(selectedSub);
-  }
-  function syncSubcategories(selectedSub){
-    if(!pCategory || !pSubcategory) return;
-    const cat = categories.find(c => c.name === pCategory.value);
-    const subs = cat && Array.isArray(cat.subcategories) ? cat.subcategories : [];
-    pSubcategory.innerHTML = `<option value="">(Sin subcategoría)</option>` + subs.map(s=>`<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join('') + `<option value="__new__">+ Nueva subcategoría...</option>`;
-    if(selectedSub && subs.includes(selectedSub)) pSubcategory.value = selectedSub;
-    // sync line
-    if(pLine) pLine.value = lineForCategoryName(pCategory.value);
-  }
-  if(pCategory) pCategory.addEventListener('change', ()=> syncSubcategories());
-  if(pSubcategory) pSubcategory.addEventListener('change', ()=>{
-    if(pSubcategory.value === '__new__'){
-      const name = prompt('Nombre de la nueva subcategoría:');
-      if(name && name.trim()){
-        const cat = categories.find(c=>c.name===pCategory.value);
-        if(cat){ cat.subcategories = cat.subcategories || []; if(!cat.subcategories.includes(name.trim())) cat.subcategories.push(name.trim()); }
-        syncSubcategories(name.trim());
-      } else {
-        pSubcategory.value = '';
-      }
-    }
-  });
-
+  // ---- Categories ----
   async function loadCategories(){
     try {
-      const data = await LivoraStore.api('../api/config/public');
-      categories = Array.isArray(data.categories) && data.categories.length ? data.categories : [
-        {id:'lenceria',name:'Lencería',subcategories:['Conjuntos','Bodies']},
-        {id:'portacosmeticos',name:'Portacosméticos',subcategories:['Neceser','Organizadores']},
-        {id:'maquillaje',name:'Maquillaje',subcategories:['Labiales','Gloss']},
-        {id:'accesorios',name:'Accesorios',subcategories:['Billeteras','Carteras','Bolsos']},
-      ];
-    } catch(e){
-      categories = [
-        {id:'lenceria',name:'Lencería',subcategories:['Conjuntos','Bodies']},
-        {id:'portacosmeticos',name:'Portacosméticos',subcategories:['Neceser','Organizadores']},
-        {id:'maquillaje',name:'Maquillaje',subcategories:['Labiales','Gloss']},
-        {id:'accesorios',name:'Accesorios',subcategories:['Billeteras','Carteras','Bolsos']},
-      ];
-    }
+      const data = await LivoraStore.api('../api/categories');
+      categories = data.categories || [];
+    } catch(e) { categories = []; }
     fillCategorySelects();
   }
-
-  // ---- Images manager ----
-  const imagesListEl = document.getElementById('pImagesList');
-  const imageUrlInput = document.getElementById('pImageUrlInput');
-  const addImageUrlBtn = document.getElementById('pAddImageUrlBtn');
-  const imageFilesInput = document.getElementById('pImageFiles');
-
-  function renderImages(){
-    if(!imagesListEl) return;
-    if(!imageList.length){
-      imagesListEl.innerHTML = '<p class="admin-images-empty">No hay fotos cargadas todavía.</p>';
-      return;
-    }
-    imagesListEl.innerHTML = imageList.map((src, idx) => `
-      <div class="admin-image-item ${idx===0?'is-main':''}">
-        <img src="${imgSrc(src)}" alt="Foto ${idx+1}">
-        <div class="admin-image-item__bar">
-          <span class="admin-image-item__tag">${idx===0?'Principal':`#${idx+1}`}</span>
-          <div class="admin-image-item__actions">
-            <button type="button" class="admin-link" data-img-left="${idx}" ${idx===0?'disabled':''}>←</button>
-            <button type="button" class="admin-link" data-img-right="${idx}" ${idx===imageList.length-1?'disabled':''}>→</button>
-            <button type="button" class="admin-link admin-link--danger" data-img-del="${idx}">Quitar</button>
-          </div>
-        </div>
-      </div>`).join('');
+  function fillCategorySelects(){
+    const cat = document.getElementById('pCategory');
+    const sub = document.getElementById('pSubcategory');
+    if(!cat) return;
+    const currentCat = cat.value;
+    cat.innerHTML = '<option value="">Seleccionar...</option>' + categories.map(c=>`<option value="${escapeHtml(c.name)}">${escapeHtml(c.name)}</option>`).join('');
+    if(currentCat) cat.value = currentCat;
+    syncSubcategories();
+    if(sub && sub.dataset.current) sub.value = sub.dataset.current;
   }
-  function addImage(url){
-    const u = String(url||'').trim();
-    if(!u) return;
-    if(!imageList.includes(u)) imageList.push(u);
-    imageList = imageList.slice(0,8);
-    renderImages();
+  function syncSubcategories(){
+    const cat = document.getElementById('pCategory');
+    const sub = document.getElementById('pSubcategory');
+    if(!cat || !sub) return;
+    const c = categories.find(x => x.name === cat.value);
+    const subs = c && Array.isArray(c.subcategories) ? c.subcategories : [];
+    const current = sub.value || sub.dataset.current || '';
+    sub.innerHTML = '<option value="">Seleccionar...</option>' + subs.map(s=>`<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join('') + '<option value="__otra__">Otra...</option>';
+    if(current && subs.includes(current)) sub.value = current;
   }
-  if(addImageUrlBtn) addImageUrlBtn.addEventListener('click', ()=>{ addImage(imageUrlInput.value); imageUrlInput.value=''; imageUrlInput.focus(); });
-  if(imageUrlInput) imageUrlInput.addEventListener('keydown', (e)=>{ if(e.key==='Enter'){ e.preventDefault(); addImage(imageUrlInput.value); imageUrlInput.value=''; } });
-  if(imagesListEl) imagesListEl.addEventListener('click', (e)=>{
-    const del = e.target.closest('[data-img-del]');
-    if(del){ const i=Number(del.getAttribute('data-img-del')); imageList.splice(i,1); renderImages(); return; }
-    const left = e.target.closest('[data-img-left]');
-    if(left){ const i=Number(left.getAttribute('data-img-left')); if(i>0){ [imageList[i-1],imageList[i]]=[imageList[i],imageList[i-1]]; renderImages(); } return; }
-    const right = e.target.closest('[data-img-right]');
-    if(right){ const i=Number(right.getAttribute('data-img-right')); if(i<imageList.length-1){ [imageList[i+1],imageList[i]]=[imageList[i],imageList[i+1]]; renderImages(); } return; }
-  });
-
-  async function uploadFiles(files){
-    for (const file of files){
-      const fd = new FormData();
-      fd.append('file', file);
-      const res = await fetch('../api/admin/upload', { method:'POST', body: fd, credentials:'same-origin' });
-      const data = await res.json().catch(()=> ({}));
-      if(!res.ok) throw new Error(data.error || 'No se pudo subir la imagen');
-      (data.files || []).forEach(f => addImage(f.url));
-    }
-  }
-  if(imageFilesInput) imageFilesInput.addEventListener('change', async (e)=>{
-    const files = Array.from(e.target.files || []);
-    if(!files.length) return;
-    try {
-      await uploadFiles(files);
-    } catch(err){ alert(err.message || 'Error al subir imagen'); }
-    finally { imageFilesInput.value=''; }
-  });
+  document.getElementById('pCategory')?.addEventListener('change', ()=>{ const sub=document.getElementById('pSubcategory'); if(sub) sub.dataset.current=''; syncSubcategories(); });
 
   // ---- Products ----
-  const productsBody = document.getElementById('productsTableBody');
   const productFormWrap = document.getElementById('productFormWrap');
   const productForm = document.getElementById('productForm');
   const productFormError = document.getElementById('productFormError');
-  let products = [];
+  const imagePreviews = document.getElementById('imagePreviews');
 
-  function openProductForm(product){
-    productFormWrap.style.display = '';
+  function getImageListFromField(){
+    return document.getElementById('pImages').value.split(/\n|,/).map(s=>s.trim()).filter(Boolean);
+  }
+  function setImageList(list){
+    document.getElementById('pImages').value = (list||[]).filter(Boolean).join('\n');
+    renderImagePreviews();
+  }
+  function renderImagePreviews(){
+    const imgs = getImageListFromField();
+    imagePreviews.innerHTML = imgs.length ? imgs.map((src, idx)=>`
+      <div class="admin-preview">
+        <img src="${imgSrc(src)}" alt="Imagen ${idx+1}">
+        <div class="admin-preview__bar">
+          <span>${idx===0?'Principal':`#${idx+1}`}</span>
+          <div class="admin-preview__actions">
+            <button type="button" class="admin-link" data-img-act="main" data-img-idx="${idx}">Principal</button>
+            <button type="button" class="admin-link admin-link--danger" data-img-act="del" data-img-idx="${idx}">Quitar</button>
+          </div>
+        </div>
+      </div>`).join('') : '<p class="admin-help" style="margin:0">Todavía no hay imágenes para este producto.</p>';
+  }
+  document.getElementById('pImages')?.addEventListener('input', renderImagePreviews);
+  imagePreviews?.addEventListener('click', (e)=>{
+    const btn = e.target.closest('[data-img-act]');
+    if(!btn) return;
+    const idx = Number(btn.dataset.imgIdx);
+    const list = getImageListFromField();
+    if(btn.dataset.imgAct==='del'){ list.splice(idx,1); setImageList(list); }
+    if(btn.dataset.imgAct==='main' && list[idx]){ const [it]=list.splice(idx,1); list.unshift(it); setImageList(list); }
+  });
+
+  document.getElementById('uploadImagesBtn')?.addEventListener('click', async ()=>{
+    const input = document.getElementById('pImageFiles');
+    const help = document.getElementById('uploadHelp');
+    const btn = document.getElementById('uploadImagesBtn');
     clearError(productFormError);
+    if(!input.files || !input.files.length){ help.textContent = 'Seleccioná una o más imágenes primero.'; return; }
+    const original = btn.innerHTML; btn.disabled = true; btn.innerHTML = '<span>Subiendo...</span>';
+    try{
+      const uploaded = await uploadFiles(input.files);
+      const list = getImageListFromField();
+      uploaded.forEach(f=>{ if(f.url) list.push(f.url); });
+      setImageList(list);
+      input.value = '';
+      help.textContent = `Se subieron ${uploaded.length} imagen(es). La primera de la lista es la principal.`;
+    }catch(err){ showError(productFormError, err.message || 'No se pudieron subir las imágenes.'); }
+    finally{ btn.disabled=false; btn.innerHTML = original; }
+  });
+
+  function openProductForm(product=null){
+    productFormWrap.style.display='block';
+    clearError(productFormError);
+    document.getElementById('productFormTitle').textContent = product ? 'Editar producto' : 'Nuevo producto';
     productForm.reset();
-    imageList = [];
-    fillCategorySelects(product?.category || categories[0]?.name || 'Lencería', product?.subcategory || '');
-    document.getElementById('productId').value = product?.id || '';
+    document.getElementById('pId').value = product?.id || '';
     document.getElementById('pName').value = product?.name || '';
-    document.getElementById('pCategory').value = product?.category || (categories[0]?.name || 'Lencería');
-    syncSubcategories(product?.subcategory || '');
-    document.getElementById('pLine').value = product?.line || lineForCategoryName(product?.category || '');
+    fillCategorySelects();
+    document.getElementById('pCategory').value = product?.category || '';
+    syncSubcategories();
+    const sub = document.getElementById('pSubcategory'); sub.dataset.current = product?.subcategory || ''; syncSubcategories();
+    document.getElementById('pSubcategory').value = product?.subcategory || '';
+    document.getElementById('pLine').value = product?.line || 'general';
     document.getElementById('pSku').value = product?.sku || '';
-    document.getElementById('pPrice').value = product?.price ?? '';
-    document.getElementById('pOldPrice').value = product?.oldPrice ?? '';
-    document.getElementById('pStock').value = product?.stock ?? 10;
-    document.getElementById('pBadge').value = product?.badge || 'Nuevo';
+    // price logic: if discount exists, base is oldPrice; else base is price
+    const basePrice = (product?.discountType && product?.oldPrice) ? product.oldPrice : (product?.price ?? '');
+    document.getElementById('pPrice').value = basePrice;
+    document.getElementById('pDiscountType').value = product?.discountType || '';
+    document.getElementById('pDiscountValue').value = product?.discountValue || '';
+    document.getElementById('pOldPrice').value = (!product?.discountType && product?.oldPrice) ? product.oldPrice : '';
+    document.getElementById('pStock').value = product?.stock ?? 0;
+    document.getElementById('pSort').value = product?.sort ?? 0;
+    document.getElementById('pBadge').value = product?.badge || '';
+    document.getElementById('pTags').value = (product?.tags||[]).join(', ');
+    document.getElementById('pSizes').value = (product?.sizes||[]).join(', ');
+    document.getElementById('pColors').value = (product?.colors||[]).map(c => typeof c === 'string' ? c : (c.hex ? `${c.name}:${c.hex}` : c.name)).join(', ');
+    setImageList((product?.images && product.images.length ? product.images : (product?.image ? [product.image] : [])));
     document.getElementById('pDescription').value = product?.description || '';
-    document.getElementById('pSizes').value = Array.isArray(product?.sizes) ? product.sizes.join(', ') : (product?.sizes || '');
-    const colors = Array.isArray(product?.colors) ? product.colors.map(c => c.hex ? `${c.name}:${c.hex}` : c.name).join(', ') : '';
-    document.getElementById('pColors').value = colors;
-    document.getElementById('pActive').checked = product ? product.active !== false : true;
     document.getElementById('pFeatured').checked = !!product?.featured;
-    imageList = (product?.images && product.images.length ? [...product.images] : (product?.image ? [product.image] : [])).filter(Boolean);
-    renderImages();
+    document.getElementById('pActive').checked = product ? product.active !== false : true;
     productFormWrap.scrollIntoView({behavior:'smooth', block:'start'});
   }
-  function closeProductForm(){ productFormWrap.style.display='none'; clearError(productFormError); productForm.reset(); imageList=[]; renderImages(); }
-
-  function renderProducts(){
-    if(!products.length){ productsBody.innerHTML = '<tr><td colspan="6">No hay productos cargados.</td></tr>'; return; }
-    productsBody.innerHTML = products.map(p => {
-      const img = (p.images && p.images[0]) || p.image;
-      const old = (p.oldPrice && Number(p.oldPrice) > Number(p.price)) ? `<span class="admin-price-old">${money(p.oldPrice)}</span>` : '';
-      return `
-      <tr>
-        <td>
-          <div class="admin-product-cell">
-            <img src="${imgSrc(img)}" alt="" class="admin-product-thumb">
-            <div>
-              <p class="admin-product-name">${escapeHtml(p.name)}</p>
-              <p class="admin-product-id">${escapeHtml(p.subcategory || '')}${p.subcategory && p.sizes?.length ? ' · ' : ''}${(p.sizes&&p.sizes.length)?`Talles: ${escapeHtml(p.sizes.join(', '))}`:''}</p>
-            </div>
-          </div>
-        </td>
-        <td>${escapeHtml(p.category || '-')}</td>
-        <td>${money(p.price)} ${old}</td>
-        <td>${p.stock}</td>
-        <td><span class="admin-pill ${p.active!==false?'is-ok':'is-off'}">${p.active!==false?'Activo':'Oculto'}</span></td>
-        <td class="admin-actions">
-          <button class="admin-link" data-edit-product="${p.id}">Editar</button>
-          <button class="admin-link admin-link--danger" data-del-product="${p.id}">Borrar</button>
-        </td>
-      </tr>`;
-    }).join('');
-  }
-
-  async function loadProducts(){
-    productsBody.innerHTML = '<tr><td colspan="6">Cargando...</td></tr>';
-    const data = await LivoraStore.api('../api/admin/products');
-    products = data.products || [];
-    renderProducts();
-  }
-
-  document.getElementById('newProductBtn').addEventListener('click', ()=>openProductForm(null));
+  function closeProductForm(){ productFormWrap.style.display='none'; clearError(productFormError); productForm.reset(); setImageList([]); }
+  document.getElementById('newProductBtn').addEventListener('click', ()=>openProductForm());
   document.getElementById('cancelProductBtn').addEventListener('click', closeProductForm);
+  document.getElementById('cancelProductBtn2').addEventListener('click', closeProductForm);
 
   productForm.addEventListener('submit', async (e)=>{
     e.preventDefault();
     clearError(productFormError);
-    const id = document.getElementById('productId').value.trim();
-    if(!imageList.length){ return showError(productFormError, 'Agregá al menos 1 foto del producto.'); }
-
-    const payload = {
+    const id = document.getElementById('pId').value.trim();
+    const images = getImageListFromField();
+    const discountType = document.getElementById('pDiscountType').value;
+    const discountValue = Number(document.getElementById('pDiscountValue').value || 0);
+    const basePrice = Number(document.getElementById('pPrice').value || 0);
+    const oldPriceManual = document.getElementById('pOldPrice').value;
+    const body = {
       name: document.getElementById('pName').value.trim(),
-      category: document.getElementById('pCategory').value,
-      subcategory: document.getElementById('pSubcategory').value === '__new__' ? '' : document.getElementById('pSubcategory').value,
-      line: document.getElementById('pLine').value,
+      category: document.getElementById('pCategory').value.trim(),
+      subcategory: document.getElementById('pSubcategory').value === '__otra__' ? '' : document.getElementById('pSubcategory').value.trim(),
+      line: document.getElementById('pLine').value.trim(),
       sku: document.getElementById('pSku').value.trim(),
-      price: Number(document.getElementById('pPrice').value || 0),
-      oldPrice: document.getElementById('pOldPrice').value ? Number(document.getElementById('pOldPrice').value) : null,
+      price: basePrice,
+      oldPrice: (discountType ? '' : oldPriceManual),
+      discountType: discountType,
+      discountValue: discountType ? discountValue : 0,
       stock: Number(document.getElementById('pStock').value || 0),
+      sort: Number(document.getElementById('pSort').value || 0),
       badge: document.getElementById('pBadge').value.trim(),
-      description: document.getElementById('pDescription').value.trim(),
+      tags: document.getElementById('pTags').value,
       sizes: document.getElementById('pSizes').value,
       colors: document.getElementById('pColors').value,
-      images: imageList,
-      image: imageList[0],
-      active: document.getElementById('pActive').checked,
+      images,
+      image: images[0] || '',
+      description: document.getElementById('pDescription').value.trim(),
       featured: document.getElementById('pFeatured').checked,
+      active: document.getElementById('pActive').checked
     };
-    if(!payload.name) return showError(productFormError, 'El nombre es obligatorio.');
-    if(payload.price < 0) return showError(productFormError, 'El precio no es válido.');
+    if(!body.name) return showError(productFormError, 'El nombre es obligatorio.');
+    if(!body.category) return showError(productFormError, 'Seleccioná una categoría.');
+    if(body.price < 0) return showError(productFormError, 'El precio no puede ser negativo.');
+    if(discountType === 'percent' && (discountValue <= 0 || discountValue >= 100)) return showError(productFormError, 'El descuento en % debe ser mayor a 0 y menor a 100.');
+    if(discountType === 'amount' && (discountValue <= 0 || discountValue >= basePrice)) return showError(productFormError, 'El descuento en $ debe ser mayor a 0 y menor al precio base.');
 
+    const saveBtn = document.getElementById('saveProductBtn');
+    const original = saveBtn.innerHTML; saveBtn.disabled=true; saveBtn.innerHTML='<span>Guardando...</span>';
     try {
-      if(id){
-        await LivoraStore.api('../api/admin/products/' + encodeURIComponent(id), { method:'PUT', body: JSON.stringify(payload) });
-      } else {
-        await LivoraStore.api('../api/admin/products', { method:'POST', body: JSON.stringify(payload) });
-      }
-      await loadProducts();
+      if(id) await LivoraStore.api(`../api/admin/products/${encodeURIComponent(id)}`, { method:'PUT', body: JSON.stringify(body) });
+      else await LivoraStore.api('../api/admin/products', { method:'POST', body: JSON.stringify(body) });
       closeProductForm();
-      loadStats();
-    } catch(err){ showError(productFormError, err.message || 'No se pudo guardar'); }
-  });
-
-  productsBody.addEventListener('click', async (e)=>{
-    const edit = e.target.closest('[data-edit-product]');
-    if(edit){ const p = products.find(x=>x.id===edit.getAttribute('data-edit-product')); if(p) openProductForm(p); return; }
-    const del = e.target.closest('[data-del-product]');
-    if(del){
-      const id = del.getAttribute('data-del-product');
-      const p = products.find(x=>x.id===id);
-      if(!p) return;
-      if(!confirm(`¿Borrar "${p.name}"?`)) return;
-      await LivoraStore.api('../api/admin/products/'+encodeURIComponent(id), { method:'DELETE' });
       await loadProducts();
-      loadStats();
-    }
+      await loadStats();
+    } catch(err){ showError(productFormError, err.message || 'No se pudo guardar el producto.'); }
+    finally { saveBtn.disabled=false; saveBtn.innerHTML=original; }
   });
 
-  // ---- Orders ----
-  const ordersList = document.getElementById('ordersList');
-  function statusBadge(s){ return `<span class="order-status order-status--${s}">${s}</span>`; }
-  function renderOrders(orders){
-    if(!orders.length){ ordersList.innerHTML = '<p class="products__empty">No hay pedidos todavía.</p>'; return; }
-    ordersList.innerHTML = orders.map(o => `
-      <article class="admin-order">
-        <div class="admin-order__head">
-          <div>
-            <p class="admin-order__number">${escapeHtml(o.number || o.id)} ${statusBadge(o.status)}</p>
-            <p class="admin-order__meta">${new Date(o.createdAt).toLocaleString('es-AR')} · ${escapeHtml(o.customer?.name||'')} · ${escapeHtml(o.customer?.email||'')} · ${escapeHtml(o.customer?.phone||'')}</p>
-            <p class="admin-order__meta">${escapeHtml([o.customer?.address,o.customer?.city,o.customer?.province].filter(Boolean).join(', '))}</p>
+  async function loadProducts(){
+    const list = document.getElementById('productsList');
+    try {
+      const data = await LivoraStore.api('../api/admin/products');
+      productsCache = data.products || [];
+      if(!productsCache.length){ list.innerHTML = '<p class="products__empty">Todavía no cargaste productos.</p>'; return; }
+      list.innerHTML = `
+        <div class="admin-table-wrap">
+          <table class="admin-table">
+            <thead><tr><th>Producto</th><th>Categoría</th><th>Precio</th><th>Stock</th><th>Variantes</th><th>Estado</th><th></th></tr></thead>
+            <tbody>
+              ${productsCache.map(p => {
+                const img = (p.images && p.images[0]) || p.image;
+                const hasDiscount = p.oldPrice && Number(p.oldPrice) > Number(p.price);
+                const discountTag = hasDiscount ? `<span class="admin-discount">-${Math.round((1-(Number(p.price)/Number(p.oldPrice)))*100)}%</span>` : '';
+                const variants = [ (p.sizes&&p.sizes.length)?`${p.sizes.length} talles`:null, (p.colors&&p.colors.length)?`${p.colors.length} colores`:null ].filter(Boolean).join(' · ') || '—';
+                return `<tr>
+                  <td>
+                    <div class="admin-product-cell">
+                      <img src="${imgSrc(img)}" alt="" class="admin-product-thumb">
+                      <div>
+                        <p class="admin-product-name">${escapeHtml(p.name)}</p>
+                        <p class="admin-product-id">${escapeHtml(p.sku || p.id)}</p>
+                      </div>
+                    </div>
+                  </td>
+                  <td>${escapeHtml(p.category||'-')}${p.subcategory?`<br><small>${escapeHtml(p.subcategory)}</small>`:''}</td>
+                  <td>${hasDiscount ? `<span class="admin-oldprice">${money(p.oldPrice)}</span><br>`:''}<strong>${money(p.price)}</strong> ${discountTag}</td>
+                  <td>${Number(p.stock||0)}</td>
+                  <td>${escapeHtml(variants)}</td>
+                  <td>
+                    <span class="admin-pill ${p.active!==false?'is-ok':'is-off'}">${p.active!==false?'Activo':'Oculto'}</span>
+                    ${p.featured?'<span class="admin-pill">Destacado</span>':''}
+                  </td>
+                  <td class="admin-actions">
+                    <button class="admin-link" data-edit-product="${p.id}" type="button">Editar</button>
+                    <button class="admin-link admin-link--danger" data-delete-product="${p.id}" type="button">Eliminar</button>
+                  </td>
+                </tr>`;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>`;
+      list.querySelectorAll('[data-edit-product]').forEach(btn=>{
+        btn.addEventListener('click', ()=>{
+          const p = productsCache.find(x=>x.id===btn.dataset.editProduct);
+          if(p) openProductForm(p);
+        });
+      });
+      list.querySelectorAll('[data-delete-product]').forEach(btn=>{
+        btn.addEventListener('click', async ()=>{
+          const p = productsCache.find(x=>x.id===btn.dataset.deleteProduct);
+          if(!p) return;
+          if(!confirm(`¿Eliminar "${p.name}"? Esta acción no se puede deshacer.`)) return;
+          try {
+            await LivoraStore.api(`../api/admin/products/${encodeURIComponent(p.id)}`, { method:'DELETE' });
+            await loadProducts(); await loadStats();
+          } catch(err){ alert(err.message || 'No se pudo eliminar'); }
+        });
+      });
+    } catch(err){
+      list.innerHTML = `<p class="form-error" style="display:block">${escapeHtml(err.message || 'No se pudieron cargar los productos.')}</p>`;
+    }
+  }
+
+  // ---- Orders / sales ----
+  function renderOrders(){
+    const list = document.getElementById('ordersList');
+    const filter = document.getElementById('orderStatusFilter')?.value || 'all';
+    const rows = ordersCache.filter(o => filter === 'all' ? true : o.status === filter);
+    if(!rows.length){ list.innerHTML = '<p class="products__empty">No hay pedidos para mostrar.</p>'; return; }
+    list.innerHTML = `
+      <div class="admin-table-wrap">
+        <table class="admin-table">
+          <thead><tr><th>Pedido</th><th>Fecha</th><th>Cliente</th><th>Total</th><th>Pago</th><th>Estado</th><th></th></tr></thead>
+          <tbody>
+            ${rows.map(o => `
+              <tr>
+                <td><strong>${escapeHtml(o.number || o.id)}</strong><br><small>${(o.items||[]).reduce((s,i)=>s+Number(i.quantity||0),0)} item(s)</small></td>
+                <td>${escapeHtml(fmtDate(o.createdAt))}</td>
+                <td>${escapeHtml(o.customer?.name||'-')}<br><small>${escapeHtml(o.customer?.email||'')}</small></td>
+                <td><strong>${money(o.total)}</strong></td>
+                <td>${escapeHtml((o.payment?.status)||o.payment?.method||'-')}</td>
+                <td>
+                  <select class="admin-status-select ${statusClass(o.status)}" data-order-status="${o.id}">
+                    ${['pendiente','pagado','enviado','entregado','cancelado'].map(s=>`<option value="${s}" ${o.status===s?'selected':''}>${statusLabel(s)}</option>`).join('')}
+                  </select>
+                </td>
+                <td class="admin-actions">
+                  <button class="admin-link" data-view-order="${o.id}" type="button">Ver / Remito</button>
+                </td>
+              </tr>`).join('')}
+          </tbody>
+        </table>
+      </div>
+      <div id="orderDetailDrawer" class="admin-order-detail" style="display:none"></div>`;
+    bindOrderEvents();
+  }
+
+  function bindOrderEvents(){
+    document.querySelectorAll('[data-order-status]').forEach(sel => {
+      sel.addEventListener('change', async ()=>{
+        const id = sel.dataset.orderStatus;
+        try {
+          await LivoraStore.api(`../api/admin/orders/${encodeURIComponent(id)}/status`, { method:'PUT', body: JSON.stringify({ status: sel.value }) });
+          const o = ordersCache.find(x=>x.id===id); if(o) o.status = sel.value;
+          sel.className = `admin-status-select ${statusClass(sel.value)}`;
+          await loadStats();
+        } catch(err){ alert(err.message || 'No se pudo actualizar el estado'); }
+      });
+    });
+    document.querySelectorAll('[data-view-order]').forEach(btn => {
+      btn.addEventListener('click', ()=>{
+        const o = ordersCache.find(x=>x.id===btn.dataset.viewOrder);
+        if(o) showOrderDetail(o);
+      });
+    });
+  }
+
+  function showOrderDetail(o){
+    const box = document.getElementById('orderDetailDrawer');
+    if(!box) return;
+    const items = o.items || [];
+    const addr = [o.customer?.address, o.customer?.city, o.customer?.province, o.customer?.postalCode].filter(Boolean).join(', ');
+    box.style.display = 'block';
+    box.innerHTML = `
+      <div class="admin-order-detail__head">
+        <div>
+          <p class="account-kicker">Detalle del pedido</p>
+          <h3 class="admin-card__title" style="margin:.2rem 0">Pedido ${escapeHtml(o.number || o.id)}</h3>
+          <p class="admin-help" style="margin:0">${escapeHtml(fmtDate(o.createdAt))} · Estado: <strong>${escapeHtml(statusLabel(o.status))}</strong></p>
+        </div>
+        <div class="admin-inline-actions">
+          <button class="btn btn--outline" type="button" id="printRemitoBtn"><span>Imprimir / Guardar PDF</span></button>
+          <button class="admin-form__close" type="button" id="closeOrderDetail">Cerrar</button>
+        </div>
+      </div>
+      <div class="admin-order-detail__grid">
+        <div class="admin-order-box">
+          <h4>Cliente</h4>
+          <p><strong>${escapeHtml(o.customer?.name||'-')}</strong></p>
+          <p>${escapeHtml(o.customer?.email||'-')}</p>
+          <p>${escapeHtml(o.customer?.phone||'-')}</p>
+          <p>${escapeHtml(addr || '-')}</p>
+          ${o.customer?.notes ? `<p><em>Nota: ${escapeHtml(o.customer.notes)}</em></p>` : ''}
+        </div>
+        <div class="admin-order-box">
+          <h4>Resumen</h4>
+          <p>Subtotal: <strong>${money(o.subtotal)}</strong></p>
+          <p>Envío: <strong>${money(o.shippingCost)}</strong></p>
+          <p>Total: <strong>${money(o.total)}</strong></p>
+          <p>Pago: ${escapeHtml(o.payment?.method || '-')} (${escapeHtml(o.payment?.status || '-')})</p>
+          ${o.payment?.mpPaymentId ? `<p>ID MP: ${escapeHtml(o.payment.mpPaymentId)}</p>` : ''}
+        </div>
+      </div>
+      <div class="admin-table-wrap" style="margin-top:1rem">
+        <table class="admin-table">
+          <thead><tr><th>Producto</th><th>Variante</th><th>Cant.</th><th>Precio</th><th>Subtotal</th></tr></thead>
+          <tbody>
+            ${items.map(it => `
+              <tr>
+                <td>${escapeHtml(it.name || it.productId || '-')}</td>
+                <td>${escapeHtml([it.size ? `Talle ${it.size}` : null, it.color ? `Color ${it.color}` : null].filter(Boolean).join(' / ') || '-')}</td>
+                <td>${Number(it.quantity||0)}</td>
+                <td>${money(it.price)}</td>
+                <td>${money(Number(it.price||0)*Number(it.quantity||0))}</td>
+              </tr>`).join('')}
+          </tbody>
+        </table>
+      </div>`;
+    box.querySelector('#closeOrderDetail').addEventListener('click', ()=>{ box.style.display='none'; box.innerHTML=''; });
+    box.querySelector('#printRemitoBtn').addEventListener('click', ()=> printRemito(o));
+    box.scrollIntoView({behavior:'smooth', block:'start'});
+  }
+
+  function printRemito(o){
+    const s = settingsCache || {};
+    const items = o.items || [];
+    const addr = [o.customer?.address, o.customer?.city, o.customer?.province, o.customer?.postalCode].filter(Boolean).join(', ');
+    const win = window.open('', '_blank', 'width=900,height=700');
+    if(!win) { alert('Permití las ventanas emergentes para generar el remito.'); return; }
+    const rows = items.map(it=>`
+      <tr>
+        <td>${escapeHtml(it.name||'-')}<div class="muted">${escapeHtml(it.sku||'')}</div></td>
+        <td>${escapeHtml([it.size?`Talle ${it.size}`:null, it.color?`Color ${it.color}`:null].filter(Boolean).join(' / ') || '-')}</td>
+        <td style="text-align:center">${Number(it.quantity||0)}</td>
+        <td style="text-align:right">${money(it.price)}</td>
+        <td style="text-align:right">${money(Number(it.price||0)*Number(it.quantity||0))}</td>
+      </tr>`).join('');
+    win.document.write(`<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>Remito ${escapeHtml(o.number||o.id)}</title>
+      <style>
+        body{font-family:Arial,Helvetica,sans-serif;color:#2b2322;margin:24px;}
+        .top{display:flex;justify-content:space-between;gap:20px;align-items:flex-start;border-bottom:2px solid #5B1824;padding-bottom:14px;margin-bottom:18px;}
+        .brand h1{margin:0;color:#5B1824;font-size:28px;letter-spacing:2px}
+        .brand p,.meta p,.box p{margin:3px 0;font-size:12px;color:#5a4f4d}
+        .meta{text-align:right}
+        .meta h2{margin:0 0 6px 0;font-size:18px;color:#2b2322}
+        .grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:14px 0 18px}
+        .box{border:1px solid #e6deda;padding:12px;border-radius:6px}
+        .box h3{margin:0 0 8px 0;font-size:12px;text-transform:uppercase;letter-spacing:1px;color:#5B1824}
+        table{width:100%;border-collapse:collapse;margin-top:8px}
+        th,td{padding:9px 8px;border-bottom:1px solid #eadfd8;font-size:12px;vertical-align:top}
+        th{background:#FBF8F5;text-align:left;text-transform:uppercase;letter-spacing:.8px;font-size:10px;color:#6a5f5b}
+        .totals{margin-top:16px;margin-left:auto;max-width:280px}
+        .totals div{display:flex;justify-content:space-between;padding:4px 0;font-size:13px}
+        .totals .grand{font-weight:700;font-size:16px;color:#5B1824;border-top:1px solid #d8c9c2;margin-top:6px;padding-top:8px}
+        .foot{margin-top:28px;font-size:11px;color:#7a6f6c;border-top:1px solid #eadfd8;padding-top:10px}
+        .muted{color:#7a6f6c;font-size:11px;margin-top:2px}
+        @media print{body{margin:10mm}}
+      </style></head><body>
+      <div class="top">
+        <div class="brand">
+          <h1>${escapeHtml(s.storeName || 'LIVORA')}</h1>
+          <p>${escapeHtml(s.email || '')}</p>
+          <p>${escapeHtml(s.phone || '')} ${s.whatsapp ? '· WhatsApp: ' + escapeHtml(s.whatsapp) : ''}</p>
+          <p>${escapeHtml(s.address || '')}</p>
+        </div>
+        <div class="meta">
+          <h2>REMITO / PEDIDO</h2>
+          <p><strong>Nº:</strong> ${escapeHtml(o.number || o.id)}</p>
+          <p><strong>Fecha:</strong> ${escapeHtml(fmtDate(o.createdAt))}</p>
+          <p><strong>Estado:</strong> ${escapeHtml(statusLabel(o.status))}</p>
+        </div>
+      </div>
+      <div class="grid">
+        <div class="box">
+          <h3>Cliente</h3>
+          <p><strong>${escapeHtml(o.customer?.name||'-')}</strong></p>
+          <p>${escapeHtml(o.customer?.email||'-')}</p>
+          <p>${escapeHtml(o.customer?.phone||'-')}</p>
+        </div>
+        <div class="box">
+          <h3>Envío</h3>
+          <p>${escapeHtml(addr || '-')}</p>
+          ${o.customer?.notes ? `<p><strong>Nota:</strong> ${escapeHtml(o.customer.notes)}</p>` : '<p class="muted">Sin notas</p>'}
+        </div>
+      </div>
+      <table>
+        <thead><tr><th>Producto</th><th>Variante</th><th style="text-align:center">Cant.</th><th style="text-align:right">Precio</th><th style="text-align:right">Subtotal</th></tr></thead>
+        <tbody>${rows || '<tr><td colspan="5">Sin items</td></tr>'}</tbody>
+      </table>
+      <div class="totals">
+        <div><span>Subtotal</span><span>${money(o.subtotal)}</span></div>
+        <div><span>Envío</span><span>${money(o.shippingCost)}</span></div>
+        <div class="grand"><span>Total</span><span>${money(o.total)}</span></div>
+      </div>
+      <div class="foot">Documento interno de pedido/remito (no fiscal). Generado desde el panel de LIVORA.</div>
+      <script>window.onload=function(){window.print();};</script>
+      </body></html>`);
+    win.document.close();
+  }
+
+  async function loadOrders(){
+    const list = document.getElementById('ordersList');
+    try {
+      const data = await LivoraStore.api('../api/admin/orders');
+      ordersCache = data.orders || [];
+      renderOrders();
+    } catch(err){
+      list.innerHTML = `<p class="form-error" style="display:block">${escapeHtml(err.message || 'No se pudieron cargar los pedidos.')}</p>`;
+    }
+  }
+  document.getElementById('orderStatusFilter')?.addEventListener('change', renderOrders);
+  document.getElementById('refreshOrdersBtn')?.addEventListener('click', ()=>{ loadOrders(); loadStats(); });
+
+  // ---- Banners ----
+  function renderBanners(){
+    const box = document.getElementById('bannersList');
+    if(!box) return;
+    if(!bannersCache.length){
+      box.innerHTML = '<p class="products__empty">No hay banners cargados todavía. Agregá uno para la home o la tienda.</p>';
+      return;
+    }
+    box.innerHTML = bannersCache.map((b, idx) => `
+      <div class="admin-banner-item" data-banner-idx="${idx}">
+        <div class="admin-banner-item__preview">
+          ${b.image ? `<img src="${imgSrc(b.image)}" alt="Banner ${idx+1}">` : `<div class="admin-banner-item__empty">Sin imagen</div>`}
+        </div>
+        <div class="admin-banner-item__fields form-grid">
+          <label class="form-field form-field--full"><span>Título</span><input class="form-input" data-b="title" value="${escapeHtml(b.title||'')}" placeholder="Nueva colección"></label>
+          <label class="form-field form-field--full"><span>Subtítulo / texto</span><input class="form-input" data-b="subtitle" value="${escapeHtml(b.subtitle||'')}" placeholder="Descubrí lo nuevo de LIVORA"></label>
+          <label class="form-field form-field--full"><span>Imagen (URL o subí una)</span><input class="form-input" data-b="image" value="${escapeHtml(b.image||'')}" placeholder="/assets/images/uploads/banner.jpg"></label>
+          <div class="form-field form-field--full admin-upload-row">
+            <input class="form-input" type="file" accept="image/*" data-banner-file="${idx}">
+            <button type="button" class="btn btn--outline" data-banner-upload="${idx}"><span>Subir imagen</span></button>
           </div>
-          <div class="admin-order__total">${money(o.total)}</div>
-        </div>
-        <div class="admin-order__items">
-          ${(o.items||[]).map(it => `<div class="order-card__item"><span>${it.quantity} x ${escapeHtml(it.name)}${it.size?` (Talle ${escapeHtml(it.size)})`:''}${it.color?` - ${escapeHtml(it.color)}`:''}</span><span>${money(it.price*it.quantity)}</span></div>`).join('')}
-        </div>
-        <div class="admin-order__actions">
-          <label class="admin-inline">Estado
-            <select class="form-input form-input--sm" data-order-status="${o.id}">
-              ${['pendiente','pagado','enviado','entregado','cancelado'].map(s=>`<option value="${s}" ${o.status===s?'selected':''}>${s}</option>`).join('')}
+          <label class="form-field"><span>Link (al hacer click)</span><input class="form-input" data-b="link" value="${escapeHtml(b.link||'')}" placeholder="pages/tienda.html"></label>
+          <label class="form-field"><span>Texto botón</span><input class="form-input" data-b="cta" value="${escapeHtml(b.cta||'')}" placeholder="Ver más"></label>
+          <label class="form-field"><span>Ubicación</span>
+            <select class="form-input" data-b="placement">
+              <option value="home" ${b.placement==='home'?'selected':''}>Página principal</option>
+              <option value="shop" ${b.placement==='shop'?'selected':''}>Tienda</option>
+              <option value="both" ${b.placement==='both'?'selected':''}>Ambas</option>
             </select>
           </label>
-          <button class="btn btn--outline btn--sm" data-save-order="${o.id}"><span>Guardar estado</span></button>
-          <a class="admin-link" href="https://wa.me/${(o.customer?.phone||'').replace(/[^0-9]/g,'')}" target="_blank" rel="noopener">WhatsApp cliente</a>
+          <label class="form-field"><span>Orden</span><input class="form-input" data-b="sort" type="number" step="1" value="${Number(b.sort||0)}"></label>
+          <div class="form-field"><label class="admin-check"><input type="checkbox" data-b="active" ${b.active!==false?'checked':''}> <span>Banner activo</span></label></div>
+          <div class="form-field admin-banner-item__remove"><button type="button" class="admin-link admin-link--danger" data-banner-remove="${idx}">Eliminar banner</button></div>
         </div>
-      </article>`).join('');
+      </div>`).join('');
+
+    box.querySelectorAll('[data-b]').forEach(el => {
+      el.addEventListener('input', onBannerFieldChange);
+      el.addEventListener('change', onBannerFieldChange);
+    });
+    box.querySelectorAll('[data-banner-remove]').forEach(btn => btn.addEventListener('click', ()=>{
+      bannersCache.splice(Number(btn.dataset.bannerRemove),1);
+      renderBanners();
+    }));
+    box.querySelectorAll('[data-banner-upload]').forEach(btn => btn.addEventListener('click', async ()=>{
+      const idx = Number(btn.dataset.bannerUpload);
+      const fileInput = box.querySelector(`[data-banner-file="${idx}"]`);
+      const errEl = document.getElementById('bannersError');
+      clearError(errEl);
+      if(!fileInput || !fileInput.files || !fileInput.files[0]){ showError(errEl,'Seleccioná una imagen para ese banner.'); return; }
+      const original = btn.innerHTML; btn.disabled=true; btn.innerHTML='<span>Subiendo...</span>';
+      try{
+        const uploaded = await uploadFiles([fileInput.files[0]]);
+        if(uploaded[0]?.url){ bannersCache[idx].image = uploaded[0].url; renderBanners(); }
+      }catch(err){ showError(errEl, err.message || 'No se pudo subir la imagen.'); }
+      finally{ btn.disabled=false; btn.innerHTML=original; }
+    }));
   }
-  async function loadOrders(){
-    ordersList.innerHTML = '<p class="products__empty">Cargando pedidos...</p>';
-    const data = await LivoraStore.api('../api/admin/orders');
-    renderOrders(data.orders || []);
+
+  function onBannerFieldChange(e){
+    const el = e.target;
+    const wrap = el.closest('[data-banner-idx]');
+    if(!wrap) return;
+    const idx = Number(wrap.dataset.bannerIdx);
+    const key = el.dataset.b;
+    if(!bannersCache[idx]) return;
+    if(key === 'active') bannersCache[idx].active = el.checked;
+    else if(key === 'sort') bannersCache[idx].sort = Number(el.value||0);
+    else bannersCache[idx][key] = el.value;
+    if(key === 'image'){
+      const img = wrap.querySelector('.admin-banner-item__preview img');
+      if(img) img.src = imgSrc(el.value);
+    }
   }
-  ordersList.addEventListener('click', async (e)=>{
-    const btn = e.target.closest('[data-save-order]');
-    if(!btn) return;
-    const id = btn.getAttribute('data-save-order');
-    const sel = ordersList.querySelector(`[data-order-status="${CSS.escape(id)}"]`);
-    await LivoraStore.api('../api/admin/orders/'+encodeURIComponent(id)+'/status', { method:'PUT', body: JSON.stringify({ status: sel.value }) });
-    btn.querySelector('span').textContent = 'Guardado';
-    setTimeout(()=>btn.querySelector('span').textContent='Guardar estado', 1200);
-    loadStats();
+
+  document.getElementById('addBannerBtn')?.addEventListener('click', ()=>{
+    bannersCache.push({ id: 'ban_' + Date.now().toString(36) + Math.random().toString(36).slice(2,6), title:'', subtitle:'', image:'', link:'pages/tienda.html', cta:'Ver más', placement:'home', active:true, sort: bannersCache.length });
+    renderBanners();
+  });
+
+  document.getElementById('saveBannersBtn')?.addEventListener('click', async ()=>{
+    const errEl = document.getElementById('bannersError');
+    const okEl = document.getElementById('bannersSuccess');
+    clearError(errEl); okEl.style.display='none';
+    // sync visible fields
+    document.querySelectorAll('.admin-banner-item').forEach(wrap => {
+      const idx = Number(wrap.dataset.bannerIdx);
+      if(!bannersCache[idx]) return;
+      wrap.querySelectorAll('[data-b]').forEach(el => {
+        const k = el.dataset.b;
+        if(k==='active') bannersCache[idx][k] = el.checked;
+        else if(k==='sort') bannersCache[idx][k] = Number(el.value||0);
+        else bannersCache[idx][k] = el.value.trim ? el.value.trim() : el.value;
+      });
+    });
+    try{
+      const data = await LivoraStore.api('../api/admin/settings', { method:'PUT', body: JSON.stringify({ banners: bannersCache }) });
+      bannersCache = (data.settings && data.settings.banners) ? data.settings.banners : bannersCache;
+      renderBanners();
+      okEl.style.display='block'; setTimeout(()=>okEl.style.display='none', 2500);
+    }catch(err){ showError(errEl, err.message || 'No se pudieron guardar los banners.'); }
   });
 
   // ---- Settings ----
   const settingsForm = document.getElementById('settingsForm');
   const settingsError = document.getElementById('settingsError');
   const settingsSuccess = document.getElementById('settingsSuccess');
-
-  // Add extra settings fields dynamically (bank + promo + categories) so we don't have to edit HTML again now
-  function ensureExtraSettingsFields(){
-    if(document.getElementById('sBankAlias')) return;
-    const grid = settingsForm.querySelector('.form-grid');
-    const html = `
-      <label class="form-field"><span>Alias bancario (Santander)</span><input class="form-input" name="bankAlias" id="sBankAlias" placeholder="tu.alias.santander"></label>
-      <label class="form-field"><span>CBU (Santander)</span><input class="form-input" name="bankCbu" id="sBankCbu" placeholder="000000..."></label>
-      <label class="form-field"><span>Titular cuenta</span><input class="form-input" name="bankHolder" id="sBankHolder" placeholder="Nombre titular"></label>
-      <label class="form-field"><span>Banco</span><input class="form-input" name="bankName" id="sBankName" placeholder="Santander"></label>
-      <label class="form-field form-field--full"><span>Banner promo (texto, ej: BLACK FRIDAY -20%)</span><input class="form-input" name="promoBannerText" id="sPromoText" placeholder="Ej: LIQUIDACIÓN / BLACK FRIDAY -20% OFF"></label>
-      <label class="form-field"><span>Link banner promo (opcional)</span><input class="form-input" name="promoBannerLink" id="sPromoLink" placeholder="pages/tienda.html"></label>
-      <div class="form-field"><label class="admin-check"><input type="checkbox" id="sPromoEnabled"> <span>Mostrar banner promo</span></label></div>
-      <label class="form-field form-field--full"><span>Categorías y subcategorías (formato: Categoría: sub1, sub2 | Otra: sub1)</span><textarea class="form-input form-textarea" id="sCategories" rows="3" placeholder="Lencería: Conjuntos, Bodies | Accesorios: Billeteras, Carteras, Bolsos"></textarea></label>`;
-    grid.insertAdjacentHTML('beforeend', html);
-  }
 
   function parseCategoriesText(text){
     return String(text||'').split('|').map(part=>{
@@ -368,72 +613,109 @@
   }
 
   async function loadSettings(){
-    ensureExtraSettingsFields();
-    const data = await LivoraStore.api('../api/admin/settings');
-    const s = data.settings || {};
-    const set = (id,val)=>{ const el=document.getElementById(id); if(el) el.value = val ?? ''; };
-    set('sWhatsapp', s.whatsapp); set('sEmail', s.email); set('sInstagram', s.instagram); set('sTiktok', s.tiktok);
-    set('sFacebook', s.facebook); set('sAddress', s.address); set('sFreeShippingMin', s.freeShippingMin);
-    set('sShippingFlat', s.shippingFlat); set('sAnnouncement', s.announcement); set('sMpToken', s.mercadoPagoAccessToken);
-    set('sBankAlias', s.bankAlias); set('sBankCbu', s.bankCbu); set('sBankHolder', s.bankHolder); set('sBankName', s.bankName || 'Santander');
-    set('sPromoText', s.promoBannerText); set('sPromoLink', s.promoBannerLink);
-    const pe = document.getElementById('sPromoEnabled'); if(pe) pe.checked = !!s.promoBannerEnabled;
-    set('sCategories', categoriesToText(s.categories || []));
-    categories = s.categories && s.categories.length ? s.categories : categories;
-    fillCategorySelects();
+    try {
+      const data = await LivoraStore.api('../api/admin/settings');
+      const s = data.settings || {};
+      settingsCache = s;
+      const set = (id,val)=>{ const el=document.getElementById(id); if(el) el.value = (val ?? ''); };
+      set('sStoreName', s.storeName || 'LIVORA');
+      set('sWhatsapp', s.whatsapp); set('sEmail', s.email); set('sPhone', s.phone);
+      set('sInstagram', s.instagram); set('sTiktok', s.tiktok); set('sFacebook', s.facebook);
+      set('sAddress', s.address); set('sCity', s.city); set('sProvince', s.province);
+      set('sAboutText', s.aboutText); set('sAboutMission', s.aboutMission);
+      set('sFreeShippingMin', s.freeShippingMin); set('sShippingFlat', s.shippingFlat);
+      set('sAnnouncement', s.announcement); set('sMpToken', s.mercadoPagoAccessToken);
+      set('sBankAlias', s.bankAlias); set('sBankCbu', s.bankCbu); set('sBankHolder', s.bankHolder); set('sBankName', s.bankName || 'Santander');
+      set('sPromoText', s.promoBannerText); set('sPromoLink', s.promoBannerLink);
+      const pe = document.getElementById('sPromoEnabled'); if(pe) pe.checked = !!s.promoBannerEnabled;
+      set('sCategories', categoriesToText(s.categories || []));
+      categories = s.categories && s.categories.length ? s.categories : categories;
+      fillCategorySelects();
+      bannersCache = Array.isArray(s.banners) ? JSON.parse(JSON.stringify(s.banners)) : [];
+      renderBanners();
+    } catch(err){ showError(settingsError, err.message || 'No se pudo cargar la configuración.'); }
   }
 
-  settingsForm.addEventListener('submit', async (e)=>{
+  settingsForm?.addEventListener('submit', async (e)=>{
     e.preventDefault();
     clearError(settingsError); settingsSuccess.style.display='none';
     const body = {
+      storeName: document.getElementById('sStoreName').value.trim(),
       whatsapp: document.getElementById('sWhatsapp').value.trim(),
       email: document.getElementById('sEmail').value.trim(),
+      phone: document.getElementById('sPhone').value.trim(),
       instagram: document.getElementById('sInstagram').value.trim(),
       tiktok: document.getElementById('sTiktok').value.trim(),
       facebook: document.getElementById('sFacebook').value.trim(),
       address: document.getElementById('sAddress').value.trim(),
+      city: document.getElementById('sCity').value.trim(),
+      province: document.getElementById('sProvince').value.trim(),
+      aboutText: document.getElementById('sAboutText').value.trim(),
+      aboutMission: document.getElementById('sAboutMission').value.trim(),
       freeShippingMin: Number(document.getElementById('sFreeShippingMin').value || 0),
       shippingFlat: Number(document.getElementById('sShippingFlat').value || 0),
       announcement: document.getElementById('sAnnouncement').value.trim(),
       mercadoPagoAccessToken: document.getElementById('sMpToken').value.trim(),
-      bankAlias: document.getElementById('sBankAlias')?.value.trim() || '',
-      bankCbu: document.getElementById('sBankCbu')?.value.trim() || '',
-      bankHolder: document.getElementById('sBankHolder')?.value.trim() || '',
-      bankName: document.getElementById('sBankName')?.value.trim() || 'Santander',
-      promoBannerText: document.getElementById('sPromoText')?.value.trim() || '',
-      promoBannerLink: document.getElementById('sPromoLink')?.value.trim() || '',
-      promoBannerEnabled: !!document.getElementById('sPromoEnabled')?.checked,
-      categories: parseCategoriesText(document.getElementById('sCategories')?.value || '')
+      bankAlias: document.getElementById('sBankAlias').value.trim(),
+      bankCbu: document.getElementById('sBankCbu').value.trim(),
+      bankHolder: document.getElementById('sBankHolder').value.trim(),
+      bankName: document.getElementById('sBankName').value.trim() || 'Santander',
+      promoBannerText: document.getElementById('sPromoText').value.trim(),
+      promoBannerLink: document.getElementById('sPromoLink').value.trim(),
+      promoBannerEnabled: !!document.getElementById('sPromoEnabled').checked,
+      categories: parseCategoriesText(document.getElementById('sCategories').value || '')
     };
     try {
       const data = await LivoraStore.api('../api/admin/settings', { method:'PUT', body: JSON.stringify(body) });
+      settingsCache = data.settings || settingsCache;
       if(data.settings?.categories) { categories = data.settings.categories; fillCategorySelects(); }
       settingsSuccess.style.display='block';
       setTimeout(()=>settingsSuccess.style.display='none', 2500);
     } catch(err){ showError(settingsError, err.message || 'No se pudo guardar'); }
   });
 
-  // ---- Stats ----
+  // ---- Stats / dashboard ----
   async function loadStats(){
     try {
       const data = await LivoraStore.api('../api/admin/stats');
-      const s = data;
+      const s = data || {};
       document.getElementById('adminStats').innerHTML = `
-        <div class="admin-stat"><span class="admin-stat__num">${s.activeProducts}/${s.products}</span><span class="admin-stat__label">Productos activos</span></div>
-        <div class="admin-stat"><span class="admin-stat__num">${s.orders}</span><span class="admin-stat__label">Pedidos</span></div>
-        <div class="admin-stat"><span class="admin-stat__num">${s.pendingOrders}</span><span class="admin-stat__label">Pendientes</span></div>
-        <div class="admin-stat"><span class="admin-stat__num">${money(s.revenue)}</span><span class="admin-stat__label">Ventas cobradas</span></div>`;
-    } catch(e) {}
+        <div class="admin-stat"><span class="admin-stat__num">${s.activeProducts ?? 0}/${s.products ?? 0}</span><span class="admin-stat__label">Productos activos</span></div>
+        <div class="admin-stat"><span class="admin-stat__num">${s.orders ?? 0}</span><span class="admin-stat__label">Pedidos totales</span></div>
+        <div class="admin-stat"><span class="admin-stat__num">${s.pendingOrders ?? 0}</span><span class="admin-stat__label">Pendientes</span></div>
+        <div class="admin-stat"><span class="admin-stat__num">${money(s.revenueMonth || 0)}</span><span class="admin-stat__label">Ventas del mes</span></div>
+        <div class="admin-stat"><span class="admin-stat__num">${money(s.revenue || 0)}</span><span class="admin-stat__label">Ventas cobradas (total)</span></div>`;
+      renderRecentOrders(s.recentOrders || []);
+    } catch(e) { /* ignore */ }
   }
 
+  function renderRecentOrders(items){
+    const box = document.getElementById('recentOrders');
+    if(!box) return;
+    if(!items.length){ box.innerHTML = '<p class="admin-help">Todavía no hay pedidos.</p>'; return; }
+    box.innerHTML = items.map(o => `
+      <div class="admin-recent__item">
+        <div>
+          <p class="admin-recent__name">${escapeHtml(o.number || o.id)} · ${escapeHtml(o.customer?.name || 'Cliente')}</p>
+          <p class="admin-recent__meta">${escapeHtml(fmtDate(o.createdAt))} · ${o.itemsCount||0} item(s)</p>
+        </div>
+        <div class="admin-recent__right">
+          <span class="admin-pill ${statusClass(o.status)}">${escapeHtml(statusLabel(o.status))}</span>
+          <strong>${money(o.total)}</strong>
+        </div>
+      </div>`).join('');
+  }
+
+  document.getElementById('refreshDashboardBtn')?.addEventListener('click', ()=>{ loadStats(); loadOrders(); });
+
+  // ---- Init ----
   (async ()=>{
     const user = await ensureAdmin();
     if(!user) return;
     await loadCategories();
+    await loadSettings();
     loadStats();
     loadProducts();
     loadOrders();
-    loadSettings();
   })();
 })();

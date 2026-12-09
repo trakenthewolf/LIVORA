@@ -177,9 +177,14 @@ const server = http.createServer(async (req, res) => {
     if (method === 'GET' && p === '/api/config/public') {
       const db = dbm.readDb();
       const s = db.settings;
+      const banners = (Array.isArray(s.banners) ? s.banners : []).filter(b => b && b.active !== false).map(b => ({
+        id:b.id, title:b.title, subtitle:b.subtitle, image:b.image, link:b.link, placement:b.placement, cta:b.cta, sort:Number(b.sort||0)
+      })).sort((a,b)=>Number(a.sort||0)-Number(b.sort||0));
       return json(res, 200, {
         storeName: s.storeName, whatsapp: s.whatsapp, instagram: s.instagram, tiktok: s.tiktok,
         facebook: s.facebook, email: s.email, phone: s.phone, address: s.address,
+        city: s.city || '', province: s.province || '',
+        aboutText: s.aboutText || '', aboutMission: s.aboutMission || '',
         freeShippingMin: s.freeShippingMin, shippingFlat: s.shippingFlat, announcement: s.announcement,
         mpEnabled: !!(s.mercadoPagoAccessToken || MP_ACCESS_TOKEN),
         promoBannerEnabled: !!s.promoBannerEnabled,
@@ -190,8 +195,15 @@ const server = http.createServer(async (req, res) => {
         bankHolder: s.bankHolder || '',
         bankName: s.bankName || 'Santander',
         categories: Array.isArray(s.categories) ? s.categories : [],
+        banners,
         currency: 'ARS'
       });
+    }
+
+    if (method === 'GET' && p === '/api/categories') {
+      const db = dbm.readDb();
+      const categories = Array.isArray(db.settings?.categories) ? db.settings.categories : [];
+      return json(res, 200, { categories });
     }
 
     // ---------- AUTH ----------
@@ -505,14 +517,40 @@ const server = http.createServer(async (req, res) => {
         if (!imgs.length && fallback) imgs.push(String(fallback).trim());
         return [...new Set(imgs)].slice(0,8);
       };
+      const computeDiscount = (basePrice, oldPriceRaw, discountType, discountValue) => {
+        const base = Number(basePrice || 0);
+        const oldExplicit = (oldPriceRaw === '' || oldPriceRaw === null || oldPriceRaw === undefined) ? null : Number(oldPriceRaw);
+        const type = String(discountType || '').trim();
+        const val = Number(discountValue || 0);
+        let price = base;
+        let oldPrice = (oldExplicit !== null && !Number.isNaN(oldExplicit)) ? oldExplicit : null;
+        if (type === 'percent' && val > 0 && base > 0) {
+          oldPrice = base;
+          price = Math.max(0, Math.round(base * (1 - (val / 100))));
+        } else if (type === 'amount' && val > 0 && base > 0) {
+          oldPrice = base;
+          price = Math.max(0, Math.round(base - val));
+        } else {
+          // no discount type: treat provided price as final, oldPrice as compare-at
+          if (oldPrice !== null && !Number.isNaN(oldPrice) && oldPrice > base) {
+            // keep
+          } else if (oldPrice !== null && !Number.isNaN(oldPrice) && oldPrice > 0) {
+            // keep explicit (maybe <=)
+          } else {
+            oldPrice = null;
+          }
+        }
+        if (oldPrice !== null && oldPrice <= price) oldPrice = null;
+        return { price, oldPrice: oldPrice !== null && !Number.isNaN(oldPrice) ? oldPrice : null };
+      };
 
       if (method === 'POST' && p === '/api/admin/products') {
         const body = await readJson(req);
         const name = String(body.name || '').trim();
         if (!name) return badRequest(res, 'El nombre es obligatorio');
         const images = parseImages(body.images, body.image);
-        const price = Number(body.price || 0);
-        const oldPrice = body.oldPrice === '' || body.oldPrice === null || body.oldPrice === undefined ? null : Number(body.oldPrice);
+        const basePrice = Number(body.price || 0);
+        const disc = computeDiscount(basePrice, body.oldPrice, body.discountType, body.discountValue);
         const pr = {
           id: dbm.uid('prd_'),
           slug: dbm.slugify(name),
@@ -521,8 +559,10 @@ const server = http.createServer(async (req, res) => {
           subcategory: String(body.subcategory || '').trim(),
           line: String(body.line || 'general').trim().toLowerCase(),
           sku: String(body.sku || '').trim(),
-          price,
-          oldPrice: (oldPrice !== null && !Number.isNaN(oldPrice) && oldPrice > price) ? oldPrice : (oldPrice !== null && !Number.isNaN(oldPrice) && oldPrice > 0 ? oldPrice : null),
+          price: disc.price,
+          oldPrice: disc.oldPrice,
+          discountType: String(body.discountType || '').trim(),
+          discountValue: Number(body.discountValue || 0) || 0,
           image: images[0] || String(body.image || '').trim(),
           images,
           description: String(body.description || '').trim(),
@@ -554,10 +594,18 @@ const server = http.createServer(async (req, res) => {
             if (body.subcategory !== undefined) pr.subcategory = String(body.subcategory).trim();
             if (body.line !== undefined) pr.line = String(body.line).trim().toLowerCase();
             if (body.sku !== undefined) pr.sku = String(body.sku).trim();
-            if (body.price !== undefined) pr.price = Number(body.price || 0);
-            if (body.oldPrice !== undefined) {
-              const op = body.oldPrice === '' || body.oldPrice === null ? null : Number(body.oldPrice);
-              pr.oldPrice = (op && !Number.isNaN(op) && op > Number(pr.price || 0)) ? op : (op && !Number.isNaN(op) ? op : null);
+            if (body.discountType !== undefined) pr.discountType = String(body.discountType || '').trim();
+            if (body.discountValue !== undefined) pr.discountValue = Number(body.discountValue || 0) || 0;
+            const hasDiscountFields = body.discountType !== undefined || body.discountValue !== undefined;
+            if (body.price !== undefined || body.oldPrice !== undefined || hasDiscountFields) {
+              const basePrice = body.price !== undefined ? Number(body.price || 0) : Number((pr.oldPrice && pr.oldPrice > pr.price ? pr.oldPrice : pr.price) || 0);
+              const disc = computeDiscount(basePrice, body.oldPrice !== undefined ? body.oldPrice : (hasDiscountFields ? (pr.oldPrice || basePrice) : pr.oldPrice), pr.discountType, pr.discountValue);
+              // if no discount type provided and oldPrice explicitly sent as null/empty, clear
+              if (!pr.discountType && body.oldPrice !== undefined && (body.oldPrice === '' || body.oldPrice === null)) {
+                pr.price = basePrice; pr.oldPrice = null;
+              } else {
+                pr.price = disc.price; pr.oldPrice = disc.oldPrice;
+              }
             }
             if (body.image !== undefined) pr.image = String(body.image).trim();
             if (body.images !== undefined) pr.images = parseImages(body.images, body.image || pr.image);
@@ -641,10 +689,32 @@ const server = http.createServer(async (req, res) => {
         let settings;
         dbm.update(db => {
           const s = db.settings;
-          const fields = ['storeName','whatsapp','instagram','tiktok','facebook','email','phone','address','announcement','mercadoPagoAccessToken'];
+          const fields = ['storeName','whatsapp','instagram','tiktok','facebook','email','phone','address','city','province','aboutText','aboutMission','announcement','mercadoPagoAccessToken','bankAlias','bankCbu','bankHolder','bankName','promoBannerText','promoBannerLink'];
           for (const f of fields) if (body[f] !== undefined) s[f] = String(body[f]).trim();
           if (body.freeShippingMin !== undefined) s.freeShippingMin = Number(body.freeShippingMin || 0);
           if (body.shippingFlat !== undefined) s.shippingFlat = Number(body.shippingFlat || 0);
+          if (body.promoBannerEnabled !== undefined) s.promoBannerEnabled = !!body.promoBannerEnabled;
+          if (body.banners !== undefined && Array.isArray(body.banners)) {
+            s.banners = body.banners.slice(0, 30).map((b, i) => ({
+              id: String(b.id || ('ban_' + Date.now().toString(36) + i)),
+              title: String(b.title || '').trim(),
+              subtitle: String(b.subtitle || '').trim(),
+              image: String(b.image || '').trim(),
+              link: String(b.link || '').trim(),
+              placement: String(b.placement || 'home').trim().toLowerCase(), // home | shop | both
+              cta: String(b.cta || '').trim(),
+              active: b.active !== false,
+              sort: Number(b.sort || 0)
+            })).filter(b => b.image || b.title);
+          }
+          if (body.categories !== undefined && Array.isArray(body.categories)) {
+            const cats = body.categories.map(c => ({
+              id: String(c.id || dbm.slugify(c.name || '')).trim(),
+              name: String(c.name || '').trim(),
+              subcategories: Array.isArray(c.subcategories) ? c.subcategories.map(x=>String(x).trim()).filter(Boolean) : []
+            })).filter(c => c.name);
+            if (cats.length) s.categories = cats;
+          }
           settings = s;
         });
         return json(res, 200, { settings });
@@ -655,17 +725,45 @@ const server = http.createServer(async (req, res) => {
         const db = dbm.readDb();
         const orders = db.orders || [];
         const paid = orders.filter(o => o.status === 'pagado' || o.status === 'enviado' || o.status === 'entregado');
+        const month = dbm.now().slice(0,7);
+        const monthPaid = paid.filter(o => String(o.createdAt||'').slice(0,7) === month);
+        const recent = [...orders].sort((a,b)=> (a.createdAt < b.createdAt ? 1 : -1)).slice(0,6).map(o=>({
+          id:o.id, number:o.number, total:o.total, status:o.status, createdAt:o.createdAt,
+          customer: { name: o.customer?.name||'', email:o.customer?.email||'' },
+          itemsCount: (o.items||[]).reduce((s,i)=>s+Number(i.quantity||0),0)
+        }));
         return json(res, 200, {
           products: db.products.length,
           activeProducts: db.products.filter(p=>p.active!==false).length,
           orders: orders.length,
           pendingOrders: orders.filter(o=>o.status==='pendiente').length,
           revenue: paid.reduce((s,o)=>s + Number(o.total||0), 0),
-          users: db.users.filter(u=>u.role!=='admin').length
+          revenueMonth: monthPaid.reduce((s,o)=>s + Number(o.total||0), 0),
+          users: db.users.filter(u=>u.role!=='admin').length,
+          recentOrders: recent
         });
       }
 
       return notFound(res);
+    }
+
+    // ---------- PUBLIC SETTINGS (storefront) ----------
+    if (method === 'GET' && p === '/api/public/settings') {
+      const db = dbm.readDb();
+      const s = db.settings || {};
+      const banners = (Array.isArray(s.banners) ? s.banners : []).filter(b => b && b.active !== false).map(b => ({
+        id:b.id, title:b.title, subtitle:b.subtitle, image:b.image, link:b.link, placement:b.placement, cta:b.cta, sort:b.sort
+      }));
+      return json(res, 200, { settings: {
+        storeName: s.storeName, whatsapp: s.whatsapp, instagram: s.instagram, tiktok: s.tiktok, facebook: s.facebook,
+        email: s.email, phone: s.phone, address: s.address, city: s.city, province: s.province,
+        aboutText: s.aboutText, aboutMission: s.aboutMission,
+        freeShippingMin: s.freeShippingMin, shippingFlat: s.shippingFlat,
+        announcement: s.announcement, promoBannerEnabled: s.promoBannerEnabled, promoBannerText: s.promoBannerText, promoBannerLink: s.promoBannerLink,
+        bankAlias: s.bankAlias, bankCbu: s.bankCbu, bankHolder: s.bankHolder, bankName: s.bankName,
+        categories: s.categories || [],
+        banners
+      }});
     }
 
     // ---------- ORDERS ----------
