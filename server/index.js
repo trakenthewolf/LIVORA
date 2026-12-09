@@ -239,17 +239,29 @@ const server = http.createServer(async (req, res) => {
 
       const base = (BASE_URL || (`http://${HOST}:${PORT}`)).replace(/\/$/, '');
       const link = `${base}/pages/cuenta.html?verify=${encodeURIComponent(token)}`;
+
+      const emailConfigured = !!(process.env.RESEND_API_KEY || process.env.BREVO_API_KEY);
       try {
         const mail = mailer.verificationEmail({ name, link });
         await mailer.sendEmail({ to: email, subject: mail.subject, html: mail.html, text: mail.text });
       } catch (err) {
         console.error('[register] email send failed:', err.message);
-        // keep account created; user can resend link
+        // Roll back user creation so they can retry with the same email
+        dbm.update(d => { d.users = d.users.filter(u => u.id !== user.id); });
+        const reason = (err && err.message) ? err.message : 'No se pudo enviar el email';
+        return json(res, 502, { error: `No se pudo enviar el email de activación. ${reason}. Revisá la configuración de Brevo/EMAIL_FROM en Railway.` });
       }
 
-      const session = auth.createSession(user.id);
-      setSessionCookie(res, session.token);
-      return json(res, 201, { user: auth.sanitizeUser(user), requiresVerification: true, devVerifyLink: ((!process.env.RESEND_API_KEY && !process.env.BREVO_API_KEY) ? link : undefined) });
+      // No auto-login: la cuenta se activa desde el enlace enviado al email.
+      return json(res, 201, {
+        ok: true,
+        requiresVerification: true,
+        email: user.email,
+        message: emailConfigured
+          ? 'Te enviamos un enlace de activación a tu email.'
+          : 'Cuenta creada (modo prueba, sin envío de email configurado).',
+        devVerifyLink: (!emailConfigured ? link : undefined)
+      });
     }
 
     if (method === 'POST' && p === '/api/auth/login') {

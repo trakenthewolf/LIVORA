@@ -51,18 +51,38 @@
   }
 
   function showVerifyUI(user, opts = {}){
-    currentUser = user;
+    currentUser = user || null;
     authBox.style.display = 'none';
     panel.style.display = 'none';
     verifyBox.style.display = '';
     clearError(verifyError); clearSuccess(verifySuccess);
     const verifyText = document.getElementById('verifyText');
-    if (verifyText) verifyText.textContent = `Te enviamos un enlace de activación a ${user.email}. Abrilo para activar tu cuenta y poder comprar.`;
+    const email = (user && user.email) || opts.email || 'tu email';
+    if (verifyText) {
+      if (opts.devVerifyLink) {
+        verifyText.textContent = `Modo prueba (sin servicio de email configurado). Usá el enlace de abajo para activar la cuenta de ${email}.`;
+      } else {
+        verifyText.textContent = `Te enviamos un enlace de activación a ${email}. Abrilo para activar tu cuenta y poder comprar.`;
+      }
+    }
     if (opts.devVerifyLink && devVerifyLink && devVerifyLinkWrap) {
       devVerifyLink.href = opts.devVerifyLink;
       devVerifyLinkWrap.style.display = 'block';
     } else if (devVerifyLinkWrap) {
       devVerifyLinkWrap.style.display = 'none';
+    }
+    // Si no hay sesión iniciada (recién se creó la cuenta), ocultar acciones que requieren sesión
+    const loggedIn = opts.loggedIn !== undefined ? !!opts.loggedIn : !!(user && user.id);
+    if (resendLinkBtn) resendLinkBtn.style.display = loggedIn ? '' : 'none';
+    if (logoutBtnVerify) {
+      logoutBtnVerify.style.display = '';
+      if (loggedIn) {
+        logoutBtnVerify.dataset.mode = 'logout';
+        logoutBtnVerify.textContent = 'Cerrar sesión';
+      } else {
+        logoutBtnVerify.dataset.mode = 'back';
+        logoutBtnVerify.textContent = 'Volver';
+      }
     }
   }
 
@@ -178,10 +198,17 @@
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { showError(registerError, 'Ingresá un email válido.'); return; }
     if (!allowedDomains.has(domain)) { showError(registerError, 'Usá un email válido (Gmail, Hotmail, Outlook, Yahoo, iCloud, etc.).'); return; }
     if (payload.password !== payload.password2) { showError(registerError, 'Las contraseñas no coinciden.'); return; }
+    const submitBtn = registerForm.querySelector('button[type="submit"]');
+    const original = submitBtn ? submitBtn.innerHTML : null;
+    if (submitBtn) { submitBtn.disabled = true; submitBtn.innerHTML = '<span>Creando cuenta...</span>'; }
     try{
       const data = await LivoraStore.api('../api/auth/register', { method:'POST', body: JSON.stringify(payload) });
-      routeUser(data.user, { devVerifyLink: data.devVerifyLink });
+      // No se inicia sesión automáticamente: hay que activar desde el email.
+      registerForm.reset();
+      showVerifyUI(null, { email: data.email || payload.email, devVerifyLink: data.devVerifyLink, loggedIn: false });
+      showSuccess(verifySuccess, (data.message || 'Te enviamos un enlace de activación a tu email.') + ' Revisá tu bandeja de entrada y spam.');
     } catch(err){ showError(registerError, err.message); }
+    finally { if (submitBtn) { submitBtn.disabled = false; submitBtn.innerHTML = original; } }
   });
 
   // Resend verification link
@@ -199,10 +226,19 @@
 
   async function logout(){
     try{ await LivoraStore.api('../api/auth/logout', { method:'POST', body:'{}' }); }catch(_){}
+    currentUser = null;
     setLoggedOutUI();
   }
   if (logoutBtn) logoutBtn.addEventListener('click', logout);
-  if (logoutBtnVerify) logoutBtnVerify.addEventListener('click', logout);
+  if (logoutBtnVerify) logoutBtnVerify.addEventListener('click', (e)=>{
+    // En modo "recién creada la cuenta" (sin sesión) este botón funciona como "Volver"
+    if (logoutBtnVerify.dataset.mode === 'back') {
+      e.preventDefault();
+      setLoggedOutUI();
+      return;
+    }
+    logout(e);
+  });
 
   // Avatar handling (client-side data URL, stored on profile)
   const avatarInput = document.getElementById('avatarInput');
