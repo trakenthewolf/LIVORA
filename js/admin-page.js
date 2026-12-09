@@ -20,7 +20,17 @@
   let settingsCache = {};
 
   async function ensureAdmin(){
-    const user = await LivoraStore.getMe();
+    if (!window.LivoraStore || !LivoraStore.getMe) {
+      gate.innerHTML = `<div class="admin-gate__box"><p class="products__empty">No se pudo cargar el panel (falta el script de la tienda).</p><p class="admin-help" style="text-align:center">Recargá la página. Si estás abriendo el archivo local, usá el servidor (node server/index.js).</p></div>`;
+      return null;
+    }
+    let user = null;
+    try {
+      user = await LivoraStore.getMe();
+    } catch (e) {
+      gate.innerHTML = `<div class="admin-gate__box"><p class="products__empty">No se pudo verificar la sesión.</p><p class="admin-help" style="text-align:center">${escapeHtml(e.message || 'Error de conexión.')}</p><a class="btn btn--primary" href="cuenta.html"><span>Iniciar sesión</span></a></div>`;
+      return null;
+    }
     if(!user){
       gate.innerHTML = `<div class="admin-gate__box"><p class="products__empty">Necesitás iniciar sesión como administrador.</p><a class="btn btn--primary" href="cuenta.html"><span>Iniciar sesión</span></a></div>`;
       return null;
@@ -48,9 +58,10 @@
       if(main) main.scrollIntoView({behavior:'smooth', block:'start'});
     }
   }
-  tabs.forEach(t => t.addEventListener('click', () => { location.hash = t.dataset.adminTab; goTab(t.dataset.adminTab); }));
-  document.querySelectorAll('[data-go-tab]').forEach(b=> b.addEventListener('click', ()=>{ location.hash = b.dataset.goTab; goTab(b.dataset.goTab); if(b.dataset.goTab==='products') openProductForm(); }));
+  tabs.forEach(t => t.addEventListener('click', (e) => { e.preventDefault(); location.hash = t.dataset.adminTab; goTab(t.dataset.adminTab); }));
+  document.querySelectorAll('[data-go-tab]').forEach(b=> b.addEventListener('click', (e)=>{ e.preventDefault(); location.hash = b.dataset.goTab; goTab(b.dataset.goTab); if(b.dataset.goTab==='products') openProductForm(); }));
   window.addEventListener('hashchange', ()=>{ const h=(location.hash||'').replace('#',''); if(h) goTab(h, {scroll:false}); });
+  window.LivoraAdmin = { goTab };
 
   // ---- Shared upload helper ----
   async function uploadFiles(fileList){
