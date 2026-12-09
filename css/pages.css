@@ -2489,7 +2489,10 @@ body[data-page="nueva-coleccion"] .page-content {
 .product-card__badge--discount{ top:12px; right:12px; left:auto; background:#5B1824; color:#fff; }
 
 /* Admin shell layout */
-.admin-shell{ display:grid; grid-template-columns: 260px minmax(0,1fr); gap:2rem; align-items:start; }
+.admin-shell{ display:grid; grid-template-columns: 280px minmax(0,1fr); gap:2rem; align-items:start; }
+.admin-panel{ display:none; animation: adminFade .18s ease; }
+.admin-panel.is-active{ display:block; }
+@keyframes adminFade{ from{opacity:.35; transform:translateY(4px);} to{opacity:1; transform:translateY(0);} }
 .admin-sidebar{ position:sticky; top:100px; background:#fff; border:1px solid rgba(91,24,36,.1); padding:1.25rem; }
 .admin-sidebar__eyebrow{ margin:0 0 .35rem; font-size:.62rem; font-weight:700; letter-spacing:.18em; text-transform:uppercase; color:#B89A72; }
 .admin-sidebar__title{ margin:0; font-family:var(--font-display,'Playfair Display',serif); font-size:1.7rem; color:#5B1824; line-height:1.1; }
@@ -2497,9 +2500,10 @@ body[data-page="nueva-coleccion"] .page-content {
 .admin-nav{ display:flex; flex-direction:column; gap:.2rem; padding-top:1rem; }
 .admin-nav__group{ margin:.9rem 0 .35rem; font-size:.6rem; font-weight:700; letter-spacing:.16em; text-transform:uppercase; color:#8a7f7c; }
 .admin-nav__group:first-child{ margin-top:0; }
-.admin-nav__item{ display:flex; align-items:center; gap:.75rem; width:100%; text-align:left; padding:.8rem .75rem; border:none; background:transparent; color:#4d3f3c; font:inherit; font-size:.88rem; cursor:pointer; border-radius:2px; transition:background .2s ease, color .2s ease; }
+.admin-nav__item{ display:flex; align-items:center; gap:.75rem; width:100%; text-align:left; padding:.9rem .85rem; border:1px solid transparent; background:transparent; color:#4d3f3c; font:inherit; font-size:.88rem; cursor:pointer; border-radius:2px; transition:background .2s ease, color .2s ease, border-color .2s ease; }
+.admin-nav__item:focus-visible{ outline:2px solid rgba(91,24,36,.25); outline-offset:2px; }
 .admin-nav__item:hover{ background:#FBF8F5; color:#5B1824; }
-.admin-nav__item.is-active{ background:#f7f1ec; color:#5B1824; font-weight:600; }
+.admin-nav__item.is-active{ background:#f7f1ec; color:#5B1824; font-weight:600; border-color:rgba(91,24,36,.1); box-shadow: inset 3px 0 0 #B89A72; }
 .admin-nav__dot{ width:6px; height:6px; border-radius:50%; background:rgba(91,24,36,.2); flex:0 0 auto; }
 .admin-nav__item.is-active .admin-nav__dot{ background:#B89A72; }
 .admin-sidebar__foot{ margin-top:1.25rem; padding-top:1rem; border-top:1px solid rgba(91,24,36,.08); display:flex; flex-direction:column; gap:.55rem; }
@@ -2539,3 +2543,45 @@ body.is-admin .header__cart-btn{ display:none !important; }
 [data-theme="dark"] .admin-subsection-title{ color:#E0C48D; border-top-color:rgba(240,232,228,.1); }
 [data-theme="dark"] .header__admin-link{ color:#E0C48D; border-color:rgba(224,196,141,.4); }
 [data-theme="dark"] .admin-store-notice{ background:#2A1F1F; color:#F0E8E4; border-color:rgba(240,232,228,.1); }
+
+/* Admin order cards */
+.admin-orders-cards{ display:flex; flex-direction:column; gap:1rem; }
+.admin-order-card{ background:#fff; border:1px solid rgba(91,24,36,.1); padding:1.1rem 1.15rem; }
+.admin-order-card__top{ display:flex; justify-content:space-between; gap:1rem; align-items:flex-start; margin-bottom:1rem; padding-bottom:.9rem; border-bottom:1px solid rgba(91,24,36,.08); }
+.admin-order-card__num{ margin:0; font-size:1rem; font-weight:700; color:#3d2f2c; }
+.admin-order-card__meta{ margin:.25rem 0 0; font-size:.8rem; color:#7a6f6c; }
+.admin-order-card__grid{ display:grid; grid-template-columns: minmax(0,1.2fr) minmax(0,.8fr) minmax(0,1fr); gap:1rem 1.25rem; align-items:start; }
+.admin-order-card__label{ margin:0 0 .35rem; font-size:.62rem; font-weight:700; letter-spacing:.12em; text-transform:uppercase; color:#8a7f7c; }
+.admin-order-card__value{ margin:0; font-size:.95rem; color:#3d2f2c; font-weight:600; }
+.admin-order-card__sub{ margin:.3rem 0 0; font-size:.78rem; color:#7a6f6c; line-height:1.6; word-break:break-word; }
+.admin-order-card__actions{ margin-top:1rem; padding-top:1rem; border-top:1px solid rgba(91,24,36,.08); display:flex; gap:.75rem; flex-wrap:wrap; }
+.admin-status-select{ width:100%; max-width:260px; padding:.7rem .8rem; border:1px solid rgba(91,24,36,.18); background:#fff; color:#3d2f2c; font:inherit; font-size:.86rem; }
+.admin-status-select.is-ok{ border-color:rgba(74,122,82,.35); background:#f4f8f5; }
+.admin-status-select.is-info{ border-color:rgba(91,24,36,.28); background:#fbf7f5; }
+.admin-status-select.is-pending{ border-color:rgba(184,154,114,.5); background:#fffaf2; }
+.admin-status-select.is-off{ border-color:rgba(120,110,108,.25); background:#f7f6f5; color:#7a6f6c; }
+.admin-status-feedback.is-ok{ color:#4a7a52; }
+.admin-status-feedback.is-warn{ color:#9a6a1a; }
+.admin-status-feedback.is-error{ color:#a23b3b; }
+.admin-status-timeline{ display:flex; flex-direction:column; gap:.55rem; }
+.admin-status-timeline__item{ display:flex; align-items:center; gap:.75rem; flex-wrap:wrap; }
+.admin-status-timeline__date{ font-size:.76rem; color:#7a6f6c; }
+.admin-order-detail{ margin-top:1rem; padding-top:1rem; border-top:1px solid rgba(91,24,36,.1); }
+.admin-order-detail__grid{ display:grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap:1rem; }
+.admin-order-box h4{ margin:0 0 .6rem; font-size:.68rem; font-weight:700; letter-spacing:.12em; text-transform:uppercase; color:#5B1824; }
+.admin-order-box p{ margin:.25rem 0; font-size:.86rem; line-height:1.7; color:#4d3f3c; word-break:break-word; }
+
+/* Ensure only active admin panel shows */
+#adminApp .admin-panel{ display:none !important; }
+#adminApp .admin-panel.is-active{ display:block !important; }
+
+@media (max-width: 1100px){
+  .admin-order-card__grid{ grid-template-columns:1fr; }
+  .admin-order-detail__grid{ grid-template-columns:1fr; }
+}
+[data-theme="dark"] .admin-order-card{ background:#2A1F1F; border-color:rgba(240,232,228,.08); }
+[data-theme="dark"] .admin-order-card__num,[data-theme="dark"] .admin-order-card__value{ color:#F0E8E4; }
+[data-theme="dark"] .admin-order-card__meta,[data-theme="dark"] .admin-order-card__sub,[data-theme="dark"] .admin-order-card__label,[data-theme="dark"] .admin-order-box p{ color:#D6CCCA; }
+[data-theme="dark"] .admin-order-card__top,[data-theme="dark"] .admin-order-card__actions,[data-theme="dark"] .admin-order-detail{ border-color:rgba(240,232,228,.08); }
+[data-theme="dark"] .admin-status-select{ background:#2A1F1F; color:#F0E8E4; border-color:rgba(240,232,228,.16); }
+[data-theme="dark"] .admin-order-box h4{ color:#E0C48D; }

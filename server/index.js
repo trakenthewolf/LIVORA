@@ -676,16 +676,39 @@ const server = http.createServer(async (req, res) => {
         if (m && method === 'PUT') {
           const body = await readJson(req);
           const status = String(body.status || '').trim();
-          const allowed = ['pendiente','pagado','enviado','entregado','cancelado'];
+          const allowed = ['pendiente','pagado','empacado','enviado','entregado','cancelado'];
           if (!allowed.includes(status)) return badRequest(res, 'Estado inválido');
           let updated = null;
+          let previousStatus = null;
           dbm.update(db => {
             const o = db.orders.find(x => x.id === m.id);
             if (!o) return;
-            o.status = status; o.updatedAt = dbm.now(); updated = o;
+            previousStatus = o.status;
+            o.status = status;
+            o.statusHistory = Array.isArray(o.statusHistory) ? o.statusHistory : [];
+            o.statusHistory.push({ status, at: dbm.now() });
+            o.updatedAt = dbm.now();
+            updated = JSON.parse(JSON.stringify(o));
           });
           if (!updated) return notFound(res);
-          return json(res, 200, { order: updated });
+
+          // Notify customer by email (best effort)
+          let notified = false;
+          let notifyError = null;
+          const to = updated.customer && updated.customer.email;
+          if (to && previousStatus !== status) {
+            try {
+              const mail = mailer.orderStatusEmail({ order: updated, status, storeName: (dbm.readDb().settings || {}).storeName || 'LIVORA' });
+              if (mail) {
+                await mailer.sendEmail({ to, subject: mail.subject, html: mail.html, text: mail.text });
+                notified = true;
+              }
+            } catch (e) {
+              notifyError = e.message || 'No se pudo enviar la notificación';
+              console.error('[order-status] notify failed:', notifyError);
+            }
+          }
+          return json(res, 200, { order: updated, notified, notifyError });
         }
       }
 

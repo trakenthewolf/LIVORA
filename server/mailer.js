@@ -146,4 +146,57 @@ function contactEmail({ name, email, subject, message }) {
   return { subject: subjectLine, text, html, replyTo: safeEmail };
 }
 
-module.exports = { sendEmail, verificationEmail, passwordResetEmail, contactEmail };
+
+function orderStatusEmail({ order, status, storeName }) {
+  const name = ((order.customer && order.customer.name) || 'hola').replace(/[<>]/g, '');
+  const num = (order.number || order.id || '').toString().replace(/[<>]/g, '');
+  const labels = {
+    pendiente: 'Pedido recibido (pendiente)',
+    pagado: 'Pago confirmado',
+    empacado: 'Pedido empacado',
+    enviado: 'Pedido enviado',
+    entregado: 'Pedido entregado',
+    cancelado: 'Pedido cancelado'
+  };
+  const messages = {
+    pendiente: 'Recibimos tu pedido y está pendiente.',
+    pagado: 'Confirmamos el pago de tu pedido. Ya lo estamos preparando.',
+    empacado: 'Tu pedido ya fue empacado y está listo para salir.',
+    enviado: 'Tu pedido ya fue enviado. ¡Pronto lo vas a recibir!',
+    entregado: 'Tu pedido fue entregado. ¡Gracias por comprar en LIVORA!',
+    cancelado: 'Tu pedido fue cancelado. Si tenés dudas, respondé este correo o escribinos por WhatsApp.'
+  };
+  const label = labels[status] || status;
+  const msg = messages[status] || `El estado de tu pedido cambió a: ${label}.`;
+  const items = Array.isArray(order.items) ? order.items : [];
+  const itemsHtml = items.map(it => {
+    const nm = String(it.name||'Producto').replace(/[<>]/g,'');
+    const qty = Number(it.quantity||0);
+    const variant = [it.size?`Talle ${String(it.size).replace(/[<>]/g,'')}`:null, it.color?`Color ${String(it.color).replace(/[<>]/g,'')}`:null].filter(Boolean).join(' / ');
+    return `<li style="margin:6px 0">${qty} x ${nm}${variant?` <span style="color:#777">(${variant})</span>`:''}</li>`;
+  }).join('');
+  const total = Number(order.total||0).toLocaleString('es-AR',{style:'currency',currency:'ARS',maximumFractionDigits:0});
+  const brand = (storeName || 'LIVORA').replace(/[<>]/g,'');
+  const subject = `${brand} - ${label} (${num})`;
+  const text = `${brand} - ${label}\nPedido: ${num}\nHola ${name}, ${msg}\nTotal: ${total}`;
+  const html = `
+  <div style="margin:0;padding:32px 16px;background:#FBF8F5;font-family:Arial,sans-serif;color:#3d2f2c;">
+    <div style="max-width:620px;margin:0 auto;background:#ffffff;border:1px solid #eadfd8;padding:32px;">
+      <p style="margin:0 0 8px;font-size:12px;letter-spacing:2px;text-transform:uppercase;color:#B89A72;">${brand}</p>
+      <h1 style="margin:0 0 16px;font-size:28px;line-height:1.2;color:#5B1824;font-weight:500;">Actualización de tu pedido</h1>
+      <p style="margin:0 0 8px;font-size:15px;line-height:1.8;">Hola ${name},</p>
+      <p style="margin:0 0 18px;font-size:15px;line-height:1.8;">${msg}</p>
+      <div style="background:#FBF8F5;border:1px solid #eadfd8;padding:14px 16px;border-radius:6px">
+        <p style="margin:0 0 6px"><strong>Pedido:</strong> ${num}</p>
+        <p style="margin:0 0 6px"><strong>Estado:</strong> ${label}</p>
+        <p style="margin:0"><strong>Total:</strong> ${total}</p>
+      </div>
+      ${itemsHtml ? `<div style="margin-top:16px"><p style="margin:0 0 8px"><strong>Detalle:</strong></p><ul style="padding-left:18px;margin:0">${itemsHtml}</ul></div>` : ''}
+      <p style="font-size:12px;color:#777;margin-top:22px">Si tenés alguna consulta, respondé este mensaje.</p>
+    </div>
+  </div>`;
+  return { subject, text, html };
+}
+
+module.exports = { sendEmail, verificationEmail, passwordResetEmail, contactEmail, orderStatusEmail };
+

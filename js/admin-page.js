@@ -10,8 +10,8 @@
   function money(n){ return Number(n||0).toLocaleString('es-AR',{style:'currency',currency:'ARS',maximumFractionDigits:0}); }
   function escapeHtml(str){ return String(str||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
   function fmtDate(iso){ try { return new Date(iso).toLocaleString('es-AR',{dateStyle:'medium', timeStyle:'short'}); } catch { return iso || '-'; } }
-  function statusLabel(s){ return ({pendiente:'Pendiente',pagado:'Pagado',enviado:'Enviado',entregado:'Entregado',cancelado:'Cancelado'})[s]||s||'-'; }
-  function statusClass(s){ return ({pendiente:'is-pending',pagado:'is-ok',enviado:'is-info',entregado:'is-ok',cancelado:'is-off'})[s]||''; }
+  function statusLabel(s){ return ({pendiente:'Pendiente',pagado:'Pagado',empacado:'Empacado',enviado:'Enviado',entregado:'Entregado',cancelado:'Cancelado'})[s]||s||'-'; }
+  function statusClass(s){ return ({pendiente:'is-pending',pagado:'is-ok',empacado:'is-info',enviado:'is-info',entregado:'is-ok',cancelado:'is-off'})[s]||''; }
 
   let categories = [];
   let productsCache = [];
@@ -37,12 +37,20 @@
   // ---- Tabs ----
   const tabs = Array.from(document.querySelectorAll('[data-admin-tab]'));
   const panels = Array.from(document.querySelectorAll('.admin-panel'));
-  function goTab(name){
-    tabs.forEach(t=>t.classList.toggle('is-active', t.dataset.adminTab === name));
-    panels.forEach(p=>p.classList.toggle('is-active', p.id === `adminTab-${name}`));
+  function goTab(name, opts = {}){
+    const exists = panels.some(p => p.id === `adminTab-${name}`);
+    const target = exists ? name : 'dashboard';
+    tabs.forEach(t=>t.classList.toggle('is-active', t.dataset.adminTab === target));
+    panels.forEach(p=>p.classList.toggle('is-active', p.id === `adminTab-${target}`));
+    try { localStorage.setItem('livora_admin_tab', target); } catch(e){}
+    if(opts.scroll !== false){
+      const main = document.querySelector('.admin-main');
+      if(main) main.scrollIntoView({behavior:'smooth', block:'start'});
+    }
   }
-  tabs.forEach(t => t.addEventListener('click', () => goTab(t.dataset.adminTab)));
-  document.querySelectorAll('[data-go-tab]').forEach(b=> b.addEventListener('click', ()=>{ goTab(b.dataset.goTab); if(b.dataset.goTab==='products') openProductForm(); }));
+  tabs.forEach(t => t.addEventListener('click', () => { location.hash = t.dataset.adminTab; goTab(t.dataset.adminTab); }));
+  document.querySelectorAll('[data-go-tab]').forEach(b=> b.addEventListener('click', ()=>{ location.hash = b.dataset.goTab; goTab(b.dataset.goTab); if(b.dataset.goTab==='products') openProductForm(); }));
+  window.addEventListener('hashchange', ()=>{ const h=(location.hash||'').replace('#',''); if(h) goTab(h, {scroll:false}); });
 
   // ---- Shared upload helper ----
   async function uploadFiles(fileList){
@@ -293,36 +301,49 @@
   }
 
   // ---- Orders / sales ----
+  const ORDER_STATUSES = ['pendiente','pagado','empacado','enviado','entregado','cancelado'];
+  function paymentLabel(o){
+    const m = (o.payment && o.payment.method) || '';
+    const s = (o.payment && o.payment.status) || '';
+    const method = ({mercadopago:'Mercado Pago',transferencia:'Transferencia',efectivo:'Efectivo'})[m] || m || '-';
+    return s ? `${method} · ${s}` : method;
+  }
+
   function renderOrders(){
     const list = document.getElementById('ordersList');
     const filter = document.getElementById('orderStatusFilter')?.value || 'all';
     const rows = ordersCache.filter(o => filter === 'all' ? true : o.status === filter);
     if(!rows.length){ list.innerHTML = '<p class="products__empty">No hay pedidos para mostrar.</p>'; return; }
     list.innerHTML = `
-      <div class="admin-table-wrap">
-        <table class="admin-table">
-          <thead><tr><th>Pedido</th><th>Fecha</th><th>Cliente</th><th>Total</th><th>Pago</th><th>Estado</th><th></th></tr></thead>
-          <tbody>
-            ${rows.map(o => `
-              <tr>
-                <td><strong>${escapeHtml(o.number || o.id)}</strong><br><small>${(o.items||[]).reduce((s,i)=>s+Number(i.quantity||0),0)} item(s)</small></td>
-                <td>${escapeHtml(fmtDate(o.createdAt))}</td>
-                <td>${escapeHtml(o.customer?.name||'-')}<br><small>${escapeHtml(o.customer?.email||'')}</small></td>
-                <td><strong>${money(o.total)}</strong></td>
-                <td>${escapeHtml((o.payment?.status)||o.payment?.method||'-')}</td>
-                <td>
-                  <select class="admin-status-select ${statusClass(o.status)}" data-order-status="${o.id}">
-                    ${['pendiente','pagado','enviado','entregado','cancelado'].map(s=>`<option value="${s}" ${o.status===s?'selected':''}>${statusLabel(s)}</option>`).join('')}
-                  </select>
-                </td>
-                <td class="admin-actions">
-                  <button class="admin-link" data-view-order="${o.id}" type="button">Ver / Remito</button>
-                </td>
-              </tr>`).join('')}
-          </tbody>
-        </table>
-      </div>
-      <div id="orderDetailDrawer" class="admin-order-detail" style="display:none"></div>`;
+      <div class="admin-orders-cards">
+        ${rows.map(o => {
+          const itemsCount = (o.items||[]).reduce((s,i)=>s+Number(i.quantity||0),0);
+          return `
+          <article class="admin-order-card" id="order-card-${escapeHtml(o.id)}">
+            <div class="admin-order-card__top">
+              <div>
+                <p class="admin-order-card__num">Pedido ${escapeHtml(o.number || o.id)}</p>
+                <p class="admin-order-card__meta">${escapeHtml(fmtDate(o.createdAt))} · ${itemsCount} item(s)</p>
+              </div>
+              <span class="admin-pill ${statusClass(o.status)}">${escapeHtml(statusLabel(o.status))}</span>
+            </div>
+            <div class="admin-order-card__grid">
+              <div><p class="admin-order-card__label">Cliente</p><p class="admin-order-card__value">${escapeHtml(o.customer?.name||'-')}</p><p class="admin-order-card__sub">${escapeHtml(o.customer?.email||'')}</p></div>
+              <div><p class="admin-order-card__label">Total</p><p class="admin-order-card__value">${money(o.total)}</p><p class="admin-order-card__sub">${escapeHtml(paymentLabel(o))}</p></div>
+              <div><p class="admin-order-card__label">Estado del pedido</p>
+                <select class="admin-status-select ${statusClass(o.status)}" data-order-status="${o.id}">
+                  ${ORDER_STATUSES.map(s=>`<option value="${s}" ${o.status===s?'selected':''}>${statusLabel(s)}</option>`).join('')}
+                </select>
+                <p class="admin-order-card__sub admin-status-feedback" id="statusfb-${escapeHtml(o.id)}">Al cambiar el estado se envía un mail al cliente.</p>
+              </div>
+            </div>
+            <div class="admin-order-card__actions">
+              <button class="btn btn--outline" data-view-order="${o.id}" type="button"><span>Ver detalle / Remito</span></button>
+            </div>
+            <div class="admin-order-detail" id="order-detail-${escapeHtml(o.id)}" style="display:none"></div>
+          </article>`;
+        }).join('')}
+      </div>`;
     bindOrderEvents();
   }
 
@@ -330,38 +351,65 @@
     document.querySelectorAll('[data-order-status]').forEach(sel => {
       sel.addEventListener('change', async ()=>{
         const id = sel.dataset.orderStatus;
+        const fb = document.getElementById(`statusfb-${id}`);
+        const prev = ordersCache.find(x=>x.id===id)?.status;
+        sel.disabled = true;
+        if (fb) { fb.textContent = 'Actualizando estado y notificando al cliente...'; fb.className = 'admin-order-card__sub admin-status-feedback'; }
         try {
-          await LivoraStore.api(`../api/admin/orders/${encodeURIComponent(id)}/status`, { method:'PUT', body: JSON.stringify({ status: sel.value }) });
-          const o = ordersCache.find(x=>x.id===id); if(o) o.status = sel.value;
+          const res = await LivoraStore.api(`../api/admin/orders/${encodeURIComponent(id)}/status`, { method:'PUT', body: JSON.stringify({ status: sel.value }) });
+          const o = ordersCache.find(x=>x.id===id);
+          if(o) { o.status = sel.value; o.statusHistory = (res.order && res.order.statusHistory) || o.statusHistory || []; }
           sel.className = `admin-status-select ${statusClass(sel.value)}`;
+          const card = sel.closest('.admin-order-card');
+          const pill = card?.querySelector('.admin-pill');
+          if (pill) { pill.className = `admin-pill ${statusClass(sel.value)}`; pill.textContent = statusLabel(sel.value); }
+          if (fb) {
+            if (res.notified) { fb.textContent = 'Estado actualizado. Se notificó al cliente por email.'; fb.classList.add('is-ok'); }
+            else if (res.notifyError) { fb.textContent = 'Estado actualizado, pero no se pudo enviar el email: ' + res.notifyError; fb.classList.add('is-warn'); }
+            else { fb.textContent = 'Estado actualizado.'; fb.classList.add('is-ok'); }
+          }
+          // refresh open detail if visible
+          const detail = document.getElementById(`order-detail-${id}`);
+          if (detail && detail.style.display !== 'none' && o) renderOrderDetail(o, detail);
           await loadStats();
-        } catch(err){ alert(err.message || 'No se pudo actualizar el estado'); }
+        } catch(err){
+          if (fb) { fb.textContent = err.message || 'No se pudo actualizar el estado'; fb.classList.add('is-error'); }
+          if (prev) sel.value = prev;
+        } finally { sel.disabled = false; }
       });
     });
     document.querySelectorAll('[data-view-order]').forEach(btn => {
       btn.addEventListener('click', ()=>{
         const o = ordersCache.find(x=>x.id===btn.dataset.viewOrder);
-        if(o) showOrderDetail(o);
+        if(!o) return;
+        const detail = document.getElementById(`order-detail-${o.id}`);
+        if(!detail) return;
+        const isOpen = detail.style.display !== 'none';
+        // close others
+        document.querySelectorAll('.admin-order-detail').forEach(d=>{ d.style.display='none'; d.innerHTML=''; });
+        document.querySelectorAll('[data-view-order]').forEach(b=> b.innerHTML = '<span>Ver detalle / Remito</span>');
+        if (isOpen) return;
+        renderOrderDetail(o, detail);
+        detail.style.display = 'block';
+        btn.innerHTML = '<span>Cerrar detalle</span>';
+        detail.scrollIntoView({behavior:'smooth', block:'nearest'});
       });
     });
   }
 
-  function showOrderDetail(o){
-    const box = document.getElementById('orderDetailDrawer');
-    if(!box) return;
+  function renderOrderDetail(o, box){
     const items = o.items || [];
     const addr = [o.customer?.address, o.customer?.city, o.customer?.province, o.customer?.postalCode].filter(Boolean).join(', ');
-    box.style.display = 'block';
+    const history = Array.isArray(o.statusHistory) && o.statusHistory.length ? o.statusHistory : [{status:o.status||'pendiente', at:o.createdAt}];
     box.innerHTML = `
       <div class="admin-order-detail__head">
         <div>
           <p class="account-kicker">Detalle del pedido</p>
           <h3 class="admin-card__title" style="margin:.2rem 0">Pedido ${escapeHtml(o.number || o.id)}</h3>
-          <p class="admin-help" style="margin:0">${escapeHtml(fmtDate(o.createdAt))} · Estado: <strong>${escapeHtml(statusLabel(o.status))}</strong></p>
+          <p class="admin-help" style="margin:0">${escapeHtml(fmtDate(o.createdAt))} · Estado actual: <strong>${escapeHtml(statusLabel(o.status))}</strong></p>
         </div>
         <div class="admin-inline-actions">
-          <button class="btn btn--outline" type="button" id="printRemitoBtn"><span>Imprimir / Guardar PDF</span></button>
-          <button class="admin-form__close" type="button" id="closeOrderDetail">Cerrar</button>
+          <button class="btn btn--outline" type="button" data-print-remito="${escapeHtml(o.id)}"><span>Imprimir / Guardar PDF</span></button>
         </div>
       </div>
       <div class="admin-order-detail__grid">
@@ -370,7 +418,7 @@
           <p><strong>${escapeHtml(o.customer?.name||'-')}</strong></p>
           <p>${escapeHtml(o.customer?.email||'-')}</p>
           <p>${escapeHtml(o.customer?.phone||'-')}</p>
-          <p>${escapeHtml(addr || '-')}</p>
+          <p>${escapeHtml(addr || 'Sin dirección cargada')}</p>
           ${o.customer?.notes ? `<p><em>Nota: ${escapeHtml(o.customer.notes)}</em></p>` : ''}
         </div>
         <div class="admin-order-box">
@@ -378,8 +426,19 @@
           <p>Subtotal: <strong>${money(o.subtotal)}</strong></p>
           <p>Envío: <strong>${money(o.shippingCost)}</strong></p>
           <p>Total: <strong>${money(o.total)}</strong></p>
-          <p>Pago: ${escapeHtml(o.payment?.method || '-')} (${escapeHtml(o.payment?.status || '-')})</p>
-          ${o.payment?.mpPaymentId ? `<p>ID MP: ${escapeHtml(o.payment.mpPaymentId)}</p>` : ''}
+          <p>Pago: ${escapeHtml(paymentLabel(o))}</p>
+          ${o.payment?.mpPaymentId ? `<p>ID MP: ${escapeHtml(String(o.payment.mpPaymentId))}</p>` : ''}
+        </div>
+        <div class="admin-order-box">
+          <h4>Seguimiento de estado</h4>
+          <div class="admin-status-timeline">
+            ${history.slice().reverse().map(h => `
+              <div class="admin-status-timeline__item">
+                <span class="admin-pill ${statusClass(h.status)}">${escapeHtml(statusLabel(h.status))}</span>
+                <span class="admin-status-timeline__date">${escapeHtml(fmtDate(h.at))}</span>
+              </div>`).join('')}
+          </div>
+          <p class="admin-help" style="margin:.75rem 0 0">Al cambiar el estado arriba, el cliente recibe un mail automático.</p>
         </div>
       </div>
       <div class="admin-table-wrap" style="margin-top:1rem">
@@ -397,9 +456,7 @@
           </tbody>
         </table>
       </div>`;
-    box.querySelector('#closeOrderDetail').addEventListener('click', ()=>{ box.style.display='none'; box.innerHTML=''; });
-    box.querySelector('#printRemitoBtn').addEventListener('click', ()=> printRemito(o));
-    box.scrollIntoView({behavior:'smooth', block:'start'});
+    box.querySelector('[data-print-remito]')?.addEventListener('click', ()=> printRemito(o));
   }
 
   function printRemito(o){
@@ -726,6 +783,8 @@
   (async ()=>{
     const user = await ensureAdmin();
     if(!user) return;
+    const initialTab = (()=>{ const h=(location.hash||'').replace('#',''); if(h) return h; try { return localStorage.getItem('livora_admin_tab') || 'dashboard'; } catch(e){ return 'dashboard'; } })();
+    goTab(initialTab, { scroll:false });
     await loadCategories();
     await loadSettings();
     loadStats();
