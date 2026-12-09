@@ -702,7 +702,7 @@
       set('sAboutText', s.aboutText); set('sAboutMission', s.aboutMission);
       set('sFreeShippingMin', s.freeShippingMin); set('sShippingFlat', s.shippingFlat);
       set('sAnnouncement', s.announcement); set('sMpToken', s.mercadoPagoAccessToken);
-      set('sBankAlias', s.bankAlias); set('sBankCbu', s.bankCbu); set('sBankHolder', s.bankHolder); set('sBankName', s.bankName || 'Santander');
+      set('sBankAlias', s.bankAlias); set('sBankCbu', s.bankCbu); set('sBankHolder', s.bankHolder); set('sBankName', s.bankName || 'Santander'); set('sBankAccount', s.bankAccount || '');
       set('sPromoText', s.promoBannerText); set('sPromoLink', s.promoBannerLink);
       const pe = document.getElementById('sPromoEnabled'); if(pe) pe.checked = !!s.promoBannerEnabled;
       set('sCategories', categoriesToText(s.categories || []));
@@ -766,6 +766,7 @@
       bankCbu: document.getElementById('sBankCbu').value.trim(),
       bankHolder: document.getElementById('sBankHolder').value.trim(),
       bankName: document.getElementById('sBankName').value.trim() || 'Santander',
+      bankAccount: (document.getElementById('sBankAccount')?.value || '').trim(),
     }, document.getElementById('shippingError'), document.getElementById('shippingSuccess'), e.submitter);
   });
 

@@ -161,10 +161,12 @@
     setText('bankNameText', cfg.bankName || 'Santander');
     setText('bankAliasText', cfg.bankAlias);
     setText('bankCbuText', cfg.bankCbu);
+    setText('bankAccountText', cfg.bankAccount || '068-049843/8');
     setRow('bankHolderRow', !!cfg.bankHolder);
     setRow('bankNameRow', !!(cfg.bankName || 'Santander'));
     setRow('bankAliasRow', !!cfg.bankAlias);
     setRow('bankCbuRow', !!cfg.bankCbu);
+    setRow('bankAccountRow', !!(cfg.bankAccount || '068-049843/8'));
   }
   methodRadios().forEach(r => r.addEventListener('change', syncPaymentUI));
   window.addEventListener('livora:config', syncPaymentUI);
@@ -249,6 +251,7 @@
           <p class="checkout-bank__title">Datos para transferencia</p>
           ${LEVEECEIA_CONFIG.bankHolder ? `<p><strong>Titular:</strong> ${LEVEECEIA_CONFIG.bankHolder}</p>` : ''}
           <p><strong>Banco:</strong> ${LEVEECEIA_CONFIG.bankName || 'Santander'}</p>
+          ${LEVEECEIA_CONFIG.bankAccount ? `<p><strong>N° de cuenta:</strong> ${LEVEECEIA_CONFIG.bankAccount}</p>` : ''}
           ${LEVEECEIA_CONFIG.bankAlias ? `<p><strong>Alias:</strong> ${LEVEECEIA_CONFIG.bankAlias}</p>` : ''}
           ${LEVEECEIA_CONFIG.bankCbu ? `<p><strong>CBU:</strong> ${LEVEECEIA_CONFIG.bankCbu}</p>` : ''}
         </div>` : '';

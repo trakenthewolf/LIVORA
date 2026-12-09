@@ -722,7 +722,7 @@ const server = http.createServer(async (req, res) => {
         let settings;
         dbm.update(db => {
           const s = db.settings;
-          const fields = ['storeName','whatsapp','instagram','tiktok','facebook','email','phone','address','city','province','aboutText','aboutMission','announcement','mercadoPagoAccessToken','bankAlias','bankCbu','bankHolder','bankName','promoBannerText','promoBannerLink'];
+          const fields = ['storeName','whatsapp','instagram','tiktok','facebook','email','phone','address','city','province','aboutText','aboutMission','announcement','mercadoPagoAccessToken','bankAlias','bankCbu','bankHolder','bankName','bankAccount','promoBannerText','promoBannerLink'];
           for (const f of fields) if (body[f] !== undefined) s[f] = String(body[f]).trim();
           if (body.freeShippingMin !== undefined) s.freeShippingMin = Number(body.freeShippingMin || 0);
           if (body.shippingFlat !== undefined) s.shippingFlat = Number(body.shippingFlat || 0);
@@ -793,7 +793,7 @@ const server = http.createServer(async (req, res) => {
         aboutText: s.aboutText, aboutMission: s.aboutMission,
         freeShippingMin: s.freeShippingMin, shippingFlat: s.shippingFlat,
         announcement: s.announcement, promoBannerEnabled: s.promoBannerEnabled, promoBannerText: s.promoBannerText, promoBannerLink: s.promoBannerLink,
-        bankAlias: s.bankAlias, bankCbu: s.bankCbu, bankHolder: s.bankHolder, bankName: s.bankName,
+        bankAlias: s.bankAlias, bankCbu: s.bankCbu, bankHolder: s.bankHolder, bankName: s.bankName, bankAccount: s.bankAccount,
         categories: s.categories || [],
         banners
       }});
