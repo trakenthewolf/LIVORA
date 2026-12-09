@@ -2406,7 +2406,7 @@ body[data-page="nueva-coleccion"] .page-content {
 .admin-help{ font-size:.8rem; color:#7a6f6c; line-height:1.7; margin:.6rem 0 0; }
 .admin-card{ background:#fff; border:1px solid rgba(91,24,36,.08); padding:1.5rem; }
 .admin-card__title{ margin:0 0 1rem; font-family:var(--font-display,'Playfair Display',serif); font-size:1.3rem; color:#3d2f2c; font-weight:500; }
-.admin-dashboard-grid{ display:grid; grid-template-columns: 1.4fr .9fr; gap:1.25rem; }
+.admin-dashboard-grid{ display:grid; grid-template-columns: 1fr; gap:1.25rem; }
 .admin-quick-actions{ display:flex; flex-direction:column; gap:.75rem; align-items:flex-start; }
 .admin-recent__item{ display:flex; justify-content:space-between; gap:1rem; padding:.85rem 0; border-bottom:1px solid rgba(91,24,36,.08); align-items:flex-start; }
 .admin-recent__item:last-child{ border-bottom:none; padding-bottom:0; }
