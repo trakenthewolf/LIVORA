@@ -36,7 +36,7 @@
         <div class="product-card__media">
           ${badge}${discount}${oos}
           <a href="producto.html?id=${encodeURIComponent(p.id)}" class="product-card__image-link" aria-label="Ver ${p.name}">
-            <img class="product-card__image" src="${imgSrc(img)}" alt="${p.name}" loading="lazy">
+            <img class="product-card__image" decoding="async" src="${imgSrc(img)}" alt="${p.name}" loading="lazy" decoding="async">
           </a>
           <div class="product-card__overlay">
             <a class="product-card__quick-view" href="producto.html?id=${encodeURIComponent(p.id)}">Ver producto</a>

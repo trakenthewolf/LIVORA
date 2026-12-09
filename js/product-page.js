@@ -26,13 +26,13 @@
             <div class="product-detail__mainimg">
               ${p.badge ? `<span class="product-detail__badge">${p.badge}</span>` : ''}
               ${discount}
-              <img src="${imgSrc(images[0])}" alt="${p.name}" class="product-detail__image" id="productMainImage">
+              <img src="${imgSrc(images[0])}" alt="${p.name}" class="product-detail__image" id="productMainImage" decoding="async" fetchpriority="high">
             </div>
             ${images.length > 1 ? `
             <div class="product-detail__thumbs" id="productThumbs">
               ${images.map((src, i) => `
                 <button class="product-detail__thumb ${i===0?'is-active':''}" data-img="${imgSrc(src)}" aria-label="Ver foto ${i+1}">
-                  <img src="${imgSrc(src)}" alt="${p.name} ${i+1}">
+                  <img src="${imgSrc(src)}" alt="${p.name} ${i+1}" loading="lazy" decoding="async">
                 </button>`).join('')}
             </div>` : ''}
           </div>

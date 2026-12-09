@@ -170,7 +170,7 @@ function renderProductCard(product, basePath = '', options = {}) {
       <div class="product-card__media">
         ${badgeHTML}
         ${discountHTML}
-        <img class="product-card__image" src="${imagePath}" alt="${product.name}" loading="lazy">
+        <img class="product-card__image" decoding="async" src="${imagePath}" alt="${product.name}" loading="lazy" decoding="async">
         <div class="product-card__overlay">
           <button class="product-card__quick-view" data-quick-view="${product.id}">${quickViewLabel}</button>
         </div>
@@ -255,7 +255,7 @@ function renderDynamicBanners(cfg) {
     const href = b.link ? resolve(b.link) : '';
     const img = resolve(b.image);
     const inner = `
-      ${img ? `<img class="store-banners__img" src="${img}" alt="${(b.title||'Banner LIVORA').replace(/"/g,'&quot;')}" loading="lazy">` : ''}
+      ${img ? `<img class="store-banners__img" src="${img}" alt="${(b.title||'Banner LIVORA').replace(/"/g,'&quot;')}" loading="lazy" decoding="async">` : ''}
       <div class="store-banners__overlay"></div>
       <div class="store-banners__content">
         ${b.title ? `<p class="store-banners__eyebrow">LIVORA</p><h3 class="store-banners__title">${b.title}</h3>` : ''}

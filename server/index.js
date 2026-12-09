@@ -645,11 +645,21 @@ const server = http.createServer(async (req, res) => {
         if (!fs.existsSync(UPLOADS_DIR)) fs.mkdirSync(UPLOADS_DIR, { recursive: true });
         for (const f of files) {
           if (!/^image\//i.test(f.contentType)) continue;
-          const ext = path.extname(f.filename || '').toLowerCase() || '.jpg';
-          const name = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2,8)}-${safeFilename(path.basename(f.filename || 'image', ext)).slice(0,30)}${ext}`.replace(/-+\./g,'.');
+          let ext = path.extname(f.filename || '').toLowerCase() || '.jpg';
+          // normalize to web-friendly extension
+          if (!['.jpg','.jpeg','.png','.webp','.gif'].includes(ext)) ext = '.jpg';
+          const base = safeFilename(path.basename(f.filename || 'image', ext)).slice(0,30).replace(/\.[^.]+$/,'') || 'img';
+          const name = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2,8)}-${base}.jpg`.replace(/-+\./g,'.');
           const dest = path.join(UPLOADS_DIR, name);
           fs.writeFileSync(dest, f.data);
-          saved.push({ url: `/assets/images/uploads/${name}`, name: f.filename, size: f.data.length });
+          // Optimize/compress uploaded images (best-effort) to avoid slow "loading in parts" UX
+          try {
+            const { spawnSync } = require('child_process');
+            // Resize to max 1600px wide and compress as progressive JPEG
+            spawnSync('convert', [dest, '-auto-orient', '-strip', '-resize', '1600x1600>', '-sampling-factor', '4:2:0', '-interlace', 'Plane', '-quality', '82', dest], { timeout: 15000 });
+          } catch (e) { /* keep original if optimization unavailable */ }
+          const finalSize = fs.existsSync(dest) ? fs.statSync(dest).size : f.data.length;
+          saved.push({ url: `/assets/images/uploads/${name}`, name: f.filename, size: finalSize });
         }
         if (!saved.length) return badRequest(res, 'No se recibió ninguna imagen válida');
         return json(res, 201, { files: saved });
@@ -995,8 +1005,7 @@ const server = http.createServer(async (req, res) => {
         const upName = path.basename(safe);
         const upPath = path.join(UPLOADS_DIR, upName);
         if (fs.existsSync(upPath) && fs.statSync(upPath).isFile()) {
-          if (method === 'HEAD') { res.writeHead(200); return res.end(); }
-          return serveFile(res, upPath);
+          return serveFile(res, upPath, req);
         }
       }
 
@@ -1006,13 +1015,11 @@ const server = http.createServer(async (req, res) => {
       if (fs.existsSync(filePath) && fs.statSync(filePath).isDirectory()) {
         const idx = path.join(filePath, 'index.html');
         if (fs.existsSync(idx)) {
-          if (method === 'HEAD') { res.writeHead(200); return res.end(); }
-          return serveFile(res, idx);
+          return serveFile(res, idx, req);
         }
       }
       if (fs.existsSync(filePath) && fs.statSync(filePath).isFile()) {
-        if (method === 'HEAD') { res.writeHead(200); return res.end(); }
-        return serveFile(res, filePath);
+        return serveFile(res, filePath, req);
       }
       // SPA-ish fallback for pretty paths? no, keep static
       return notFound(res);

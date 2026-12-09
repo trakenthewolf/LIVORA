@@ -75,14 +75,36 @@ function contentType(filePath) {
   })[ext] || 'application/octet-stream';
 }
 
-function serveFile(res, filePath) {
+function serveFile(res, filePath, req) {
   if (!fs.existsSync(filePath) || !fs.statSync(filePath).isFile()) return false;
   const stat = fs.statSync(filePath);
-  res.writeHead(200, {
+  const ext = path.extname(filePath).toLowerCase();
+  const isHtml = ext === '.html';
+  const isAsset = ['.css','.js','.svg','.png','.jpg','.jpeg','.webp','.gif','.ico','.woff','.woff2','.ttf'].includes(ext);
+  // HTML should revalidate (so deploys show up). Static assets can be cached aggressively.
+  const cacheControl = isHtml
+    ? 'no-cache'
+    : (isAsset ? 'public, max-age=604800, stale-while-revalidate=86400' : 'no-cache');
+
+  const etag = 'W/"' + stat.size.toString(16) + '-' + Math.floor(stat.mtimeMs).toString(16) + '"';
+  const headers = {
     'Content-Type': contentType(filePath),
     'Content-Length': stat.size,
-    'Cache-Control': 'no-cache'
-  });
+    'Cache-Control': cacheControl,
+    'Last-Modified': stat.mtime.toUTCString(),
+    'ETag': etag,
+    'Accept-Ranges': 'bytes'
+  };
+
+  const inm = req && req.headers && (req.headers['if-none-match'] || req.headers['if-none-match']);
+  if (inm && inm === etag) {
+    res.writeHead(304, { 'Cache-Control': cacheControl, 'ETag': etag, 'Last-Modified': headers['Last-Modified'] });
+    res.end();
+    return true;
+  }
+
+  res.writeHead(200, headers);
+  if (req && req.method === 'HEAD') { res.end(); return true; }
   fs.createReadStream(filePath).pipe(res);
   return true;
 }

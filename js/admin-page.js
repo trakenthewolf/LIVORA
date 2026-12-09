@@ -103,7 +103,7 @@
     const imgs = getImageListFromField();
     imagePreviews.innerHTML = imgs.length ? imgs.map((src, idx)=>`
       <div class="admin-preview">
-        <img src="${imgSrc(src)}" alt="Imagen ${idx+1}">
+        <img src="${imgSrc(src)}" alt="Imagen ${idx+1}" loading="lazy" decoding="async">
         <div class="admin-preview__bar">
           <span>${idx===0?'Principal':`#${idx+1}`}</span>
           <div class="admin-preview__actions">
@@ -246,7 +246,7 @@
                 return `<tr>
                   <td>
                     <div class="admin-product-cell">
-                      <img src="${imgSrc(img)}" alt="" class="admin-product-thumb">
+                      <img src="${imgSrc(img)}" alt="" class="admin-product-thumb" loading="lazy" decoding="async">
                       <div>
                         <p class="admin-product-name">${escapeHtml(p.name)}</p>
                         <p class="admin-product-id">${escapeHtml(p.sku || p.id)}</p>
@@ -503,7 +503,7 @@
     box.innerHTML = bannersCache.map((b, idx) => `
       <div class="admin-banner-item" data-banner-idx="${idx}">
         <div class="admin-banner-item__preview">
-          ${b.image ? `<img src="${imgSrc(b.image)}" alt="Banner ${idx+1}">` : `<div class="admin-banner-item__empty">Sin imagen</div>`}
+          ${b.image ? `<img src="${imgSrc(b.image)}" alt="Banner ${idx+1}" loading="lazy" decoding="async">` : `<div class="admin-banner-item__empty">Sin imagen</div>`}
         </div>
         <div class="admin-banner-item__fields form-grid">
           <label class="form-field form-field--full"><span>Título</span><input class="form-input" data-b="title" value="${escapeHtml(b.title||'')}" placeholder="Nueva colección"></label>
