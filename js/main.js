@@ -251,7 +251,7 @@ function syncStoreLinks() {
 
   // Update ALL WhatsApp links/buttons across the site (preserve ?text= message)
   if (waUrl) {
-    document.querySelectorAll('a[href*="wa.me/"]').forEach(a => {
+    document.querySelectorAll('a[href*="wa.me/"], a[href*="api.whatsapp.com"], a[href*="whatsapp.com/send"]').forEach(a => {
       try {
         const url = new URL(a.getAttribute('href'), window.location.origin);
         const text = url.searchParams.get('text');
