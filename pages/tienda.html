@@ -13,36 +13,65 @@
 <body data-page="tienda" data-base="../">
   <div id="site-header"></div>
   <main>
-    <div class="page-hero">
+    <div class="page-hero page-hero--shop">
       <p class="page-hero__eyebrow">LIVORA</p>
       <h1 class="page-hero__title">Tienda</h1>
-      <p class="page-hero__subtitle">Elegí lo que te hace sentir única. Comprá fácil y seguro.</p>
+      <p class="page-hero__subtitle">Piezas pensadas para que te sientas única. Elegí lo tuyo.</p>
     </div>
 
-    <section class="page-content">
+    <section class="section shop-section">
       <div class="container">
-        <div class="shop-layout">
-          <aside class="shop-sidebar">
-            <p class="shop-sidebar__label">Categorías</p>
-            <div class="shop-filters" id="shopFilters">
-              <button class="shop-filter is-active" data-line="all">Todo</button>
-              <button class="shop-filter" data-line="lenceria">Lencería</button>
-              <button class="shop-filter" data-line="portacosmeticos">Portacosméticos</button>
-              <button class="shop-filter" data-line="maquillaje">Maquillaje</button>
-              <button class="shop-filter" data-line="accesorios">Accesorios</button>
-            </div>
-          </aside>
-          <div class="shop-main">
-            <div class="shop-toolbar">
-              <p class="shop-toolbar__count" id="shopCount">Cargando productos...</p>
-              <div class="shop-toolbar__search">
-                <input type="search" id="shopSearch" class="shop-search" placeholder="Buscar producto...">
-              </div>
-            </div>
-            <div class="products__grid" id="shopGrid">
-              <p class="products__empty">Cargando...</p>
-            </div>
+        <div class="shop-topbar reveal">
+          <div class="shop-filters" id="shopFilters" aria-label="Filtrar por categoría">
+            <button class="shop-filter is-active" data-line="all"><span>Todo</span></button>
+            <button class="shop-filter" data-line="lenceria"><span>Lencería</span></button>
+            <button class="shop-filter" data-line="portacosmeticos"><span>Portacosméticos</span></button>
+            <button class="shop-filter" data-line="maquillaje"><span>Maquillaje</span></button>
+            <button class="shop-filter" data-line="accesorios"><span>Accesorios</span></button>
           </div>
+        </div>
+
+        <div class="shop-toolbar reveal">
+          <p class="shop-toolbar__count" id="shopCount">Cargando productos...</p>
+          <div class="shop-toolbar__search">
+            <svg class="shop-toolbar__search-icon" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z"/>
+            </svg>
+            <input type="search" id="shopSearch" class="shop-search" placeholder="Buscar producto..." aria-label="Buscar producto">
+          </div>
+        </div>
+
+        <div class="products__grid shop-grid" id="shopGrid">
+          <div class="shop-loading" aria-live="polite">
+            <span class="shop-loading__dot"></span>
+            <p class="products__empty">Cargando productos...</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="benefits benefits--shop" aria-label="Beneficios">
+      <div class="benefits__grid stagger-children">
+        <div class="benefits__item">
+          <div class="benefits__icon">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M8.25 18.75a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m3 0h6m-9 0H3.375a1.125 1.125 0 01-1.125-1.125V14.25m17.25 4.5a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m3 0h1.125c.621 0 1.129-.504 1.09-1.124a17.902 17.902 0 00-3.213-9.193 2.056 2.056 0 00-1.58-.86H14.25M16.5 18.75h-2.25m0-11.177v-.958c0-.568-.422-1.048-.987-1.106a48.554 48.554 0 00-10.026 0 1.106 1.106 0 00-.987 1.106v7.635m12-6.677v6.677m0 4.5v-4.5m0 0h-12"/></svg>
+          </div>
+          <h3 class="benefits__title">Envíos a todo el país</h3>
+          <p class="benefits__desc">Recibilo en tu casa, estés donde estés.</p>
+        </div>
+        <div class="benefits__item">
+          <div class="benefits__icon">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z"/></svg>
+          </div>
+          <h3 class="benefits__title">Compra segura</h3>
+          <p class="benefits__desc">Tus datos y tu pago, siempre protegidos.</p>
+        </div>
+        <div class="benefits__item">
+          <div class="benefits__icon">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M21 8.25c0-2.485-2.099-4.5-4.688-4.5-1.935 0-3.597 1.126-4.312 2.733-.715-1.607-2.377-2.733-4.313-2.733C5.1 3.75 3 5.765 3 8.25c0 7.22 9 12 9 12s9-4.78 9-12z"/></svg>
+          </div>
+          <h3 class="benefits__title">Hecho con amor</h3>
+          <p class="benefits__desc">Cada detalle pensado para vos.</p>
         </div>
       </div>
     </section>
