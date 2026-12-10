@@ -120,7 +120,7 @@ const LivoraStore = (() => {
   function getCachedUser(){ return _meCache === undefined ? (window.LIVORA_USER || null) : _meCache; }
   function isAdmin(){ const u = getCachedUser(); return !!(u && u.role === 'admin'); }
 
-  window.LivoraStore = { getCart, saveCart, addItem, updateQty, removeItem, clear, count, subtotal, money, api, getMe, getCachedUser, isAdmin, renderCartBadge, variantKey, notify };
+  window.LivoraStore = { getCart, saveCart, setCart: saveCart, addItem, updateQty, removeItem, clear, count, subtotal, money, api, getMe, getCachedUser, isAdmin, renderCartBadge, updateCartBadges: renderCartBadge, variantKey, notify };
   document.addEventListener('DOMContentLoaded', () => { renderCartBadge(); getMe().then(applyAdminMode).catch(()=>{}); });
   return window.LivoraStore;
 })();

@@ -237,8 +237,8 @@
         try { await uploadProof(order.id, proofFile); } catch (upErr) { console.error('proof upload', upErr); }
       }
 
-      LivoraStore.setCart([]);
-      LivoraStore.updateCartBadges();
+      LivoraStore.clear();
+      LivoraStore.renderCartBadge();
 
       if ((paymentMethod === 'mercadopago' || paymentMethod === 'card') && order.payment && order.payment.initPoint) {
         window.location.href = order.payment.initPoint;
