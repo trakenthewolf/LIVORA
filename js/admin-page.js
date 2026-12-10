@@ -522,7 +522,7 @@
         <div class="brand">
           <h1>${escapeHtml(s.storeName || 'LIVORA')}</h1>
           <p>${escapeHtml(s.email || '')}</p>
-          <p>${escapeHtml(s.phone || '')} ${s.whatsapp ? '· WhatsApp: ' + escapeHtml(s.whatsapp) : ''}</p>
+          <p>${escapeHtml(s.phone || '')}</p>
           <p>${escapeHtml(s.address || '')}</p>
         </div>
         <div class="meta">

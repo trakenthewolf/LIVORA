@@ -176,7 +176,6 @@ const LEVEECEIA_PRODUCTS = [
     description: 'Consultanos por opciones y modelos disponibles. Te ayudamos a elegir el accesorio ideal.',
     badge: 'A pedido',
     status: 'disponible',
-    consultWhatsApp: true,
     slug: 'accesorio-personalizado'
   }
 ];

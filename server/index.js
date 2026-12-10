@@ -1041,7 +1041,7 @@ const server = http.createServer(async (req, res) => {
 
       const emailConfigured = !!(process.env.RESEND_API_KEY || process.env.BREVO_API_KEY);
       if (!emailConfigured) {
-        return json(res, 503, { error: 'El envío de mensajes no está configurado todavía. Escribinos por WhatsApp.' });
+        return json(res, 503, { error: 'El envío de mensajes no está configurado todavía. Escribinos por email o desde la página de contacto.' });
       }
       try {
         const mail = mailer.contactEmail({ name, email, subject: subjectLabel, message });

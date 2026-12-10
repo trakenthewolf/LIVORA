@@ -112,23 +112,6 @@ function initCatalogLinks() {
     if (ml.startsWith('http')) { el.target = '_blank'; el.rel = 'noopener'; }
     else { el.removeAttribute('target'); el.removeAttribute('rel'); }
   });
-  const waNum = '5492617581821';
-  const wa = document.getElementById('categoryWhatsApp');
-  if (wa && waNum) {
-    wa.href = `https://wa.me/${waNum}?text=${encodeURIComponent('Hola! Quiero consultar por los accesorios de LIVORA')}`;
-  }
-  const wa2 = document.getElementById('categoryWhatsApp2');
-  if (wa2 && waNum) {
-    wa2.href = `https://wa.me/${waNum}?text=${encodeURIComponent('Hola! Quiero consultar por los nuevos ingresos de LIVORA')}`;
-  }
-  const waHome = document.getElementById('homeWhatsApp');
-  if (waHome && waNum) {
-    waHome.href = `https://wa.me/${waNum}?text=${encodeURIComponent('Hola! Quiero hacer una consulta sobre los productos LIVORA')}`;
-  }
-  const waAmb = document.getElementById('ambassadorsWhatsApp');
-  if (waAmb && waNum) {
-    waAmb.href = `https://wa.me/${waNum}?text=${encodeURIComponent('Hola! Quiero ser embajadora de LIVORA')}`;
-  }
 }
 
 function initFAQ() {
@@ -157,7 +140,6 @@ function renderProductCard(product, basePath = '', options = {}) {
     : '';
   const quickViewLabel = typeof t === 'function' ? t('quickView') : 'Vista rápida';
   const catalogLabel = typeof t === 'function' ? t('viewInCatalog') : 'Ver en la tienda →';
-  const consultLabel = typeof t === 'function' ? t('consultWhatsApp') : 'Consultar por WhatsApp →';
   const oldPriceHTML = !hidePrices && product.oldPrice
     ? `<span class="product-card__price--old">${formatPrice(product.oldPrice)}</span>`
     : '';
@@ -166,16 +148,13 @@ function renderProductCard(product, basePath = '', options = {}) {
           ${oldPriceHTML}
           <span class="product-card__price">${formatPrice(product.price)}</span>
         </div>`;
-  const waLink = `https://wa.me/5492617581821?text=${encodeURIComponent('Hola! Quiero consultar por: ' + product.name)}`;
   const base = (window.LEVEECEIA_COMPONENTS && LEVEECEIA_COMPONENTS.getBasePath && LEVEECEIA_COMPONENTS.getBasePath()) || (window.location.pathname.includes('/pages/') ? '../' : '');
   const mlRaw = (typeof LEVEECEIA_CONFIG !== 'undefined' && (LEVEECEIA_CONFIG.mercadoLibreUrl || LEVEECEIA_CONFIG.catalogUrl)) || 'pages/tienda.html';
   const mlUrl = mlRaw.startsWith('http') ? mlRaw : (base + mlRaw.replace(/^\/+/, ''));
   const hasCart = typeof window.LivoraStore !== 'undefined';
-  const ctaHTML = product.consultWhatsApp
-    ? `<a href="${waLink}" class="product-card__catalog-link" target="_blank" rel="noopener">${consultLabel}</a>`
-    : (hasCart
-        ? `<button class="product-card__catalog-link product-card__add-cart" data-add-cart="${product.id}" type="button">Agregar al carrito</button>`
-        : `<a href="${mlUrl}" class="product-card__catalog-link" data-catalog ${mlUrl.startsWith('http') ? 'target="_blank" rel="noopener"' : ''}>${catalogLabel}</a>`);
+  const ctaHTML = hasCart
+    ? `<button class="product-card__catalog-link product-card__add-cart" data-add-cart="${product.id}" type="button">Agregar al carrito</button>`
+    : `<a href="${mlUrl}" class="product-card__catalog-link" data-catalog ${mlUrl.startsWith('http') ? 'target="_blank" rel="noopener"' : ''}>${catalogLabel}</a>`;
 
   return `
     <article class="product-card reveal" data-product-id="${product.id}" data-line="${product.line || ''}">
@@ -248,19 +227,6 @@ function syncStoreLinks() {
   if (cfg.instagram) set('[data-social="instagram"]', cfg.instagram);
   if (cfg.tiktok) set('[data-social="tiktok"]', cfg.tiktok);
   if (cfg.facebook) set('[data-social="facebook"]', cfg.facebook);
-
-  // Update ALL WhatsApp links/buttons across the site (preserve ?text= message)
-  if (waUrl) {
-    document.querySelectorAll('a[href*="wa.me/"], a[href*="api.whatsapp.com"], a[href*="whatsapp.com/send"]').forEach(a => {
-      try {
-        const url = new URL(a.getAttribute('href'), window.location.origin);
-        const text = url.searchParams.get('text');
-        a.setAttribute('href', waUrl + (text ? `?text=${encodeURIComponent(text)}` : ''));
-      } catch (e) {
-        a.setAttribute('href', waUrl);
-      }
-    });
-  }
 
   // Update Instagram links that may be hardcoded (non-social-tagged)
   if (cfg.instagram) {

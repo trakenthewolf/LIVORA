@@ -83,7 +83,7 @@
           <div class="product-detail__perks">
             <p>Pago seguro con tarjetas (Mercado Pago)</p>
             <p>Envíos a todo el país</p>
-            <p>Atención personalizada por WhatsApp</p>
+            <p>Atención personalizada</p>
           </div>
         </div>
       </div>`;

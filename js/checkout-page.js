@@ -107,7 +107,7 @@
           <div class="checkout-result__card checkout-result__card--ok">
             <p class="checkout-result__eyebrow">Pago recibido</p>
             <h2 class="checkout-result__title">¡Gracias por tu compra!</h2>
-            <p class="checkout-result__text">Tu pedido <strong>${o.number || o.id}</strong> fue confirmado. Te vamos a contactar por email/WhatsApp para coordinar el envío.</p>
+            <p class="checkout-result__text">Tu pedido <strong>${o.number || o.id}</strong> fue confirmado. Te vamos a contactar por email para coordinar el envío.</p>
             <div class="checkout-result__actions">
               <a class="btn btn--primary" href="tienda.html"><span>Seguir comprando</span></a>
               <a class="btn btn--outline" href="cuenta.html"><span>Ver mi cuenta</span></a>
@@ -129,10 +129,10 @@
           <div class="checkout-result__card">
             <p class="checkout-result__eyebrow">Pago no completado</p>
             <h2 class="checkout-result__title">No se pudo completar el pago</h2>
-            <p class="checkout-result__text">El pedido <strong>${o.number || o.id}</strong> quedó registrado pero el pago no se completó. Podés intentar de nuevo o consultarnos por WhatsApp.</p>
+            <p class="checkout-result__text">El pedido <strong>${o.number || o.id}</strong> quedó registrado pero el pago no se completó. Podés intentar de nuevo o consultarnos desde la página de contacto.</p>
             <div class="checkout-result__actions">
               <a class="btn btn--primary" href="carrito.html"><span>Volver al carrito</span></a>
-              <a class="btn btn--outline" href="https://wa.me/5492617581821?text=${encodeURIComponent('Hola! Tuve un problema con el pago de mi pedido '+(o.number||o.id))}" target="_blank" rel="noopener"><span>Consultar por WhatsApp</span></a>
+              <a class="btn btn--outline" href="contacto.html"><span>Contactanos</span></a>
             </div>
           </div>`);
       }
@@ -264,11 +264,11 @@
           <p class="checkout-result__text">Tu pedido <strong>${order.number}</strong> fue registrado correctamente.</p>
           <p class="checkout-result__text">${isTransfer
             ? 'Recibimos tu comprobante de transferencia. Vamos a verificar el pago y te avisamos por email cuando se confirme.'
-            : `En este momento el pago online no está disponible. ${bank ? 'Podés pagar por transferencia con estos datos y enviarnos el comprobante por WhatsApp.' : 'Escribinos por WhatsApp para coordinar el pago y el envío.'}`}</p>
+            : `En este momento el pago online no está disponible. ${bank ? 'Podés pagar por transferencia con estos datos y enviarnos el comprobante por email.' : 'Escribinos desde la página de contacto para coordinar el pago y el envío.'}`}</p>
           ${(!isTransfer && bank) ? bank : ''}
           <div class="checkout-result__actions">
             <a class="btn btn--primary" href="cuenta.html"><span>Ver mis pedidos</span></a>
-            <a class="btn btn--outline" href="https://wa.me/5492617581821?text=${encodeURIComponent('Hola! Hice el pedido '+order.number+(isTransfer?' y adjunté el comprobante de transferencia.':' y quiero coordinar el pago.'))}" target="_blank" rel="noopener"><span>${isTransfer ? 'Consultar por WhatsApp' : 'Coordinar por WhatsApp'}</span></a>
+            <a class="btn btn--outline" href="contacto.html"><span>Contactanos</span></a>
           </div>
         </div>`;
       window.scrollTo({top:0, behavior:'smooth'});

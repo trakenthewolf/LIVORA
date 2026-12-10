@@ -164,7 +164,7 @@ function orderStatusEmail({ order, status, storeName }) {
     empacado: 'Tu pedido ya fue empacado y está listo para salir.',
     enviado: 'Tu pedido ya fue enviado. ¡Pronto lo vas a recibir!',
     entregado: 'Tu pedido fue entregado. ¡Gracias por comprar en LIVORA!',
-    cancelado: 'Tu pedido fue cancelado. Si tenés dudas, respondé este correo o escribinos por WhatsApp.'
+    cancelado: 'Tu pedido fue cancelado. Si tenés dudas, respondé este correo.'
   };
   const label = labels[status] || status;
   const msg = messages[status] || `El estado de tu pedido cambió a: ${label}.`;

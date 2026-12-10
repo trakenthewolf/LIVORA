@@ -59,19 +59,14 @@ function openQuickView(product) {
     : '';
   const priceHTML = `<span class="quick-view-modal__price">${formatPrice(product.price)}</span>`;
   const discountHTML = (product.oldPrice && Number(product.oldPrice) > Number(product.price)) ? `<span class="product-detail__discount" style="position:static;margin-left:.5rem;">-${Math.round((1-(Number(product.price)/Number(product.oldPrice)))*100)}%</span>` : '';
-  const consultLabel = typeof t === 'function' ? t('consultWhatsAppBtn') : 'Consultar por WhatsApp';
   const catalogLabel = typeof t === 'function' ? t('viewInCatalogBtn') : 'Ver en la tienda';
-  const waNum = '5492617581821';
-  const waLink = `https://wa.me/${waNum}?text=${encodeURIComponent('Hola! Quiero consultar por: ' + product.name)}`;
   const base = (window.LEVEECEIA_COMPONENTS && LEVEECEIA_COMPONENTS.getBasePath && LEVEECEIA_COMPONENTS.getBasePath()) || (window.location.pathname.includes('/pages/') ? '../' : '');
   const mlRaw = (typeof LEVEECEIA_CONFIG !== 'undefined' && (LEVEECEIA_CONFIG.mercadoLibreUrl || LEVEECEIA_CONFIG.catalogUrl)) || 'pages/tienda.html';
   const mlUrl = mlRaw.startsWith('http') ? mlRaw : (base + mlRaw.replace(/^\/+/, ''));
   const hasCart = typeof window.LivoraStore !== 'undefined';
-  const ctaHTML = product.consultWhatsApp
-    ? `<a href="${waLink}" class="btn btn--primary" target="_blank" rel="noopener"><span>${consultLabel}</span></a>`
-    : (hasCart
-        ? `<button class="btn btn--primary" id="qvAddCartBtn" type="button"><span>Agregar al carrito</span></button>`
-        : `<a href="${mlUrl}" class="btn btn--primary" ${mlUrl.startsWith('http') ? 'target="_blank" rel="noopener"' : ''}><span>${catalogLabel}</span></a>`);
+  const ctaHTML = hasCart
+    ? `<button class="btn btn--primary" id="qvAddCartBtn" type="button"><span>Agregar al carrito</span></button>`
+    : `<a href="${mlUrl}" class="btn btn--primary" ${mlUrl.startsWith('http') ? 'target="_blank" rel="noopener"' : ''}><span>${catalogLabel}</span></a>`;
 
   content.innerHTML = `
     <button class="quick-view-modal__close" id="quickViewClose" aria-label="Cerrar">
