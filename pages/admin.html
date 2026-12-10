@@ -275,7 +275,12 @@
                   <div class="form-grid">
                     <div class="form-field form-field--full admin-subsection-title">Envíos</div>
                     <label class="form-field"><span>Envío gratis desde (ARS)</span><input class="form-input" name="freeShippingMin" id="sFreeShippingMin" type="number" min="0" step="1"></label>
-                    <label class="form-field"><span>Costo de envío (ARS)</span><input class="form-input" name="shippingFlat" id="sShippingFlat" type="number" min="0" step="1"></label>
+                    <label class="form-field"><span>Costo simple de respaldo (ARS)</span><input class="form-input" name="shippingFlat" id="sShippingFlat" type="number" min="0" step="1"></label>
+                    <div class="form-field form-field--full admin-subsection-title">Transportistas y zonas</div>
+                    <label class="form-field form-field--full admin-check"><input type="checkbox" id="sShippingEnabled"> <span>Habilitar cotización de envíos con transportistas (OCA, Correo Argentino, Andreani, retiro)</span></label>
+                    <div class="form-field form-field--full" id="shippingCarriersEditor"></div>
+                    <div class="form-field form-field--full" id="shippingZonesEditor"></div>
+                    <p class="admin-help form-field--full">Los precios están en ARS y se suman automáticamente al carrito según la provincia y el código postal. Ajustalos según tu acuerdo con cada transportista.</p>
                     <div class="form-field form-field--full admin-subsection-title">Mercado Pago</div>
                     <label class="form-field form-field--full"><span>Access Token (APP_USR-...)</span><input class="form-input" name="mercadoPagoAccessToken" id="sMpToken" placeholder="APP_USR-..." autocomplete="off"></label>
                     <div class="form-field form-field--full admin-subsection-title">Transferencia bancaria</div>

@@ -6,6 +6,7 @@ const { PORT, HOST, BASE_URL, UPLOADS_DIR, ADMIN_EMAIL, ADMIN_PASSWORD, MP_ACCES
 const dbm = require('./db');
 const auth = require('./auth');
 const mailer = require('./mailer');
+const shipping = require('./shipping');
 const { json, badRequest, notFound, readJson, readBody, parseUrl, match, serveFile, parseMultipart, safeFilename, slugify } = require('./utils');
 
 const ROOT = path.join(__dirname, '..');
@@ -194,6 +195,16 @@ const server = http.createServer(async (req, res) => {
         bankCbu: s.bankCbu || '',
         bankHolder: s.bankHolder || '',
         bankName: s.bankName || 'Santander',
+        bankAccount: s.bankAccount || '',
+        provinces: shipping.PROVINCES,
+        shipping: (() => {
+          const sh = shipping.mergeShipping(s.shipping);
+          return {
+            enabled: sh.enabled !== false,
+            origin: sh.origin,
+            carriers: sh.carriers.filter(c => c.enabled !== false).map(c => ({ id: c.id, name: c.name, etaMin: c.etaMin, etaMax: c.etaMax }))
+          };
+        })(),
         categories: Array.isArray(s.categories) ? s.categories : [],
         banners,
         currency: 'ARS'
@@ -712,10 +723,33 @@ const server = http.createServer(async (req, res) => {
         }
       }
 
+      {
+        const m = match(p, '/api/admin/orders/:id');
+        if (m && method === 'DELETE') {
+          let deleted = null;
+          dbm.update(db => {
+            const idx = db.orders.findIndex(x => x.id === m.id);
+            if (idx === -1) return;
+            const o = db.orders[idx];
+            deleted = JSON.parse(JSON.stringify(o));
+            // Reponer stock salvo que el pedido ya haya salido / entregado
+            if (o.status !== 'enviado' && o.status !== 'entregado') {
+              for (const it of o.items || []) {
+                const pr = db.products.find(x => x.id === it.productId);
+                if (pr) pr.stock = Number(pr.stock || 0) + Number(it.quantity || 0);
+              }
+            }
+            db.orders.splice(idx, 1);
+          });
+          if (!deleted) return notFound(res);
+          return json(res, 200, { ok: true, deleted: { id: deleted.id, number: deleted.number } });
+        }
+      }
+
       // ---------- ADMIN: SETTINGS ----------
       if (method === 'GET' && p === '/api/admin/settings') {
         const db = dbm.readDb();
-        return json(res, 200, { settings: db.settings });
+        return json(res, 200, { settings: { ...db.settings, shipping: shipping.mergeShipping(db.settings.shipping) } });
       }
       if (method === 'PUT' && p === '/api/admin/settings') {
         const body = await readJson(req);
@@ -726,6 +760,9 @@ const server = http.createServer(async (req, res) => {
           for (const f of fields) if (body[f] !== undefined) s[f] = String(body[f]).trim();
           if (body.freeShippingMin !== undefined) s.freeShippingMin = Number(body.freeShippingMin || 0);
           if (body.shippingFlat !== undefined) s.shippingFlat = Number(body.shippingFlat || 0);
+          if (body.shipping !== undefined && body.shipping && typeof body.shipping === 'object') {
+            s.shipping = shipping.sanitizeShipping(body.shipping);
+          }
           if (body.promoBannerEnabled !== undefined) s.promoBannerEnabled = !!body.promoBannerEnabled;
           if (body.banners !== undefined && Array.isArray(body.banners)) {
             s.banners = body.banners.slice(0, 30).map((b, i) => ({
@@ -799,6 +836,17 @@ const server = http.createServer(async (req, res) => {
       }});
     }
 
+    // ---------- SHIPPING QUOTE ----------
+    if (method === 'POST' && p === '/api/shipping/quote') {
+      const body = await readJson(req);
+      const db = dbm.readDb();
+      const subtotal = Math.max(0, Number(body.subtotal || 0));
+      const province = String(body.province || '').trim();
+      const postalCode = String(body.postalCode || '').trim();
+      const q = shipping.quote(db.settings, { province, postalCode, subtotal });
+      return json(res, 200, { ...q, provinces: shipping.PROVINCES });
+    }
+
     // ---------- ORDERS ----------
     if (method === 'POST' && p === '/api/orders') {
       const body = await readJson(req);
@@ -825,8 +873,9 @@ const server = http.createServer(async (req, res) => {
       const paymentMethod = String(body.paymentMethod || 'mercadopago').trim().toLowerCase();
       const allowedMethods = ['mercadopago','card','transfer'];
       if (!allowedMethods.includes(paymentMethod)) return badRequest(res, 'Método de pago inválido');
+      const carrierId = String(body.shippingCarrier || body.carrierId || '').trim();
       const itemsIn = Array.isArray(body.items) ? body.items : [];
-      if (!name || !email || !phone || !address || !city || !province) return badRequest(res, 'Completá los datos de contacto y envío');
+      if (!name || !email || !phone || !province) return badRequest(res, 'Completá los datos de contacto y provincia');
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return badRequest(res, 'Email inválido');
       if (phone.replace(/[^0-9]/g,'').length < 8) return badRequest(res, 'Ingresá un teléfono válido');
       if (!itemsIn.length) return badRequest(res, 'El carrito está vacío');
@@ -847,16 +896,32 @@ const server = http.createServer(async (req, res) => {
         orderItems.push({ productId: pr.id, name: pr.name, price: Number(pr.price), quantity: qty, image: (pr.images && pr.images[0]) || pr.image, size, color, sku: pr.sku || '' });
       }
       const subtotal = orderItems.reduce((s, it) => s + it.price * it.quantity, 0);
-      const shippingCost = calcShipping(subtotal, settings);
+      const shipSel = shipping.selectOption(settings, { province, postalCode, subtotal, carrierId });
+      const chosen = shipSel.selected;
+      const isPickup = !!(chosen && chosen.pickup);
+      if (shipSel.quote.enabled && !chosen) return badRequest(res, 'No hay métodos de envío disponibles. Elegí otra provincia o contactanos.');
+      if (!isPickup && (!address || !city)) return badRequest(res, 'Completá la dirección y la ciudad de envío');
+      const shippingCost = chosen ? Number(chosen.price || 0) : calcShipping(subtotal, settings);
       const total = subtotal + shippingCost;
+      const shippingInfo = chosen ? {
+        carrierId: chosen.id,
+        carrierName: chosen.name,
+        zoneId: chosen.zoneId,
+        zoneName: chosen.zoneName,
+        etaMin: chosen.etaMin,
+        etaMax: chosen.etaMax,
+        price: shippingCost,
+        pickup: isPickup
+      } : null;
       const userAuth = auth.getAuth(req);
       const order = {
         id: dbm.uid('ord_'),
         number: 'L' + Date.now().toString().slice(-8),
         userId: userAuth ? userAuth.user.id : null,
-        customer: { name, email, phone, address, city, province, postalCode, notes },
+        customer: { name, email, phone, address: address || (isPickup ? 'Retiro en local' : ''), city: city || (isPickup ? (settings.city || 'Mendoza') : ''), province, postalCode, notes },
         items: orderItems,
         subtotal, shippingCost, total,
+        shipping: shippingInfo,
         status: 'pendiente',
         payment: { method: paymentMethod, status: 'pending', preferenceId: null, initPoint: null, mpPaymentId: null, proofUrl: null },
         createdAt: dbm.now(),

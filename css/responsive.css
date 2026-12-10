@@ -270,3 +270,10 @@
     color: black;
   }
 }
+
+/* Envíos: cotizador en mobile */
+@media (max-width: 560px){
+  .cart-shipping__fields{ grid-template-columns:1fr; }
+  .shipping-option{ gap:.6rem; padding:.75rem .7rem; }
+  .shipping-option__price{ font-size:.82rem; }
+}

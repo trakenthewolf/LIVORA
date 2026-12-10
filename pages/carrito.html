@@ -32,8 +32,17 @@
           <aside class="cart-summary">
             <h2 class="cart-summary__title">Resumen</h2>
             <div class="cart-summary__row"><span>Subtotal</span><span id="cartSubtotal">$0</span></div>
-            <div class="cart-summary__row"><span>Envío</span><span id="cartShipping">A calcular</span></div>
             <p class="cart-summary__note" id="cartShippingNote">Envío gratis en compras superiores a $120.000</p>
+            <div class="cart-shipping">
+              <p class="cart-shipping__title">Calcular envío</p>
+              <div class="cart-shipping__fields">
+                <select id="cartProvince" class="form-input" aria-label="Provincia"></select>
+                <input id="cartPostal" class="form-input" placeholder="Código postal" inputmode="numeric" autocomplete="postal-code">
+                <button id="cartShipCalc" class="btn btn--outline" type="button"><span>Calcular</span></button>
+              </div>
+              <div id="cartShipOptions" class="shipping-options"></div>
+            </div>
+            <div class="cart-summary__row"><span>Envío</span><span id="cartShipping">A calcular</span></div>
             <div class="cart-summary__row cart-summary__row--total"><span>Total</span><span id="cartTotal">$0</span></div>
             <a href="checkout.html" class="btn btn--primary cart-summary__checkout" id="cartCheckoutBtn"><span>Iniciar compra</span></a>
             <p class="cart-summary__secure">Pago seguro con Mercado Pago (tarjetas y más).</p>

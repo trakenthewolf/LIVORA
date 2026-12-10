@@ -37,12 +37,18 @@
             <div class="checkout-block">
               <h2 class="checkout-block__title">Envío</h2>
               <div class="form-grid">
-                <label class="form-field form-field--full"><span>Dirección *</span><input type="text" name="address" required class="form-input" placeholder="Calle, número, piso/depto"></label>
-                <label class="form-field"><span>Ciudad *</span><input type="text" name="city" required class="form-input"></label>
-                <label class="form-field"><span>Provincia *</span><input type="text" name="province" required class="form-input" value="Mendoza"></label>
-                <label class="form-field"><span>Código postal</span><input type="text" name="postalCode" class="form-input"></label>
+                <label class="form-field form-field--full"><span>Dirección *</span><input type="text" name="address" id="checkoutAddress" required class="form-input" placeholder="Calle, número, piso/depto"></label>
+                <label class="form-field"><span>Provincia *</span><select name="province" id="checkoutProvince" required class="form-input"></select></label>
+                <label class="form-field"><span>Ciudad *</span><input type="text" name="city" id="checkoutCity" required class="form-input"></label>
+                <label class="form-field"><span>Código postal *</span><input type="text" name="postalCode" id="checkoutPostalCode" required class="form-input" inputmode="numeric" autocomplete="postal-code"></label>
                 <label class="form-field"><span>Notas (opcional)</span><input type="text" name="notes" class="form-input" placeholder="Ej: horario de entrega"></label>
               </div>
+            </div>
+
+            <div class="checkout-block">
+              <h2 class="checkout-block__title">Método de envío</h2>
+              <p class="checkout-ship-hint" id="shippingHint">Ingresá tu provincia y código postal para ver las opciones y el costo de envío.</p>
+              <div class="shipping-options" id="shippingOptions"></div>
             </div>
 
             <div class="checkout-block">

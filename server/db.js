@@ -1,6 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 const { DB_PATH, DATA_DIR } = require('./config');
+const { DEFAULT_SHIPPING } = require('./shipping');
 
 const EMPTY_DB = {
   users: [],
@@ -32,6 +33,7 @@ const EMPTY_DB = {
     bankHolder: 'Luis Maximiliano Ferreria',
     bankName: 'Santander',
     bankAccount: '068-049843/8',
+    shipping: DEFAULT_SHIPPING,
     categories: [
       { id: 'lenceria', name: 'Lencería', subcategories: ['Conjuntos', 'Bodies', 'Tops', 'Bombachas'] },
       { id: 'portacosmeticos', name: 'Portacosméticos', subcategories: ['Neceser', 'Organizadores', 'Estuches'] },

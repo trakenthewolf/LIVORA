@@ -2601,3 +2601,52 @@ body.is-admin .header__cart-btn{ display:none !important; }
 [data-theme="dark"] .admin-order-card__top,[data-theme="dark"] .admin-order-card__actions,[data-theme="dark"] .admin-order-detail{ border-color:rgba(240,232,228,.08); }
 [data-theme="dark"] .admin-status-select{ background:#2A1F1F; color:#F0E8E4; border-color:rgba(240,232,228,.16); }
 [data-theme="dark"] .admin-order-box h4{ color:#E0C48D; }
+
+/* ===== Envíos: cotizador de checkout / carrito ===== */
+.checkout-ship-hint{ margin:0 0 .9rem; font-size:.86rem; color:#7a6f6c; line-height:1.6; }
+.shipping-options{ display:flex; flex-direction:column; gap:.6rem; }
+.shipping-option{ display:flex; align-items:center; gap:.85rem; padding:.9rem 1rem; border:1px solid rgba(91,24,36,.2); background:#FBF8F5; cursor:pointer; transition:border-color .2s ease, box-shadow .2s ease; border-radius:2px; }
+.shipping-option:hover{ border-color:#5B1824; }
+.shipping-option.is-selected{ border-color:#5B1824; box-shadow: inset 0 0 0 1px #5B1824; }
+.shipping-option input[type="radio"]{ position:absolute; opacity:0; pointer-events:none; }
+.shipping-option__radio{ width:17px; height:17px; border-radius:50%; border:2px solid #9a7a7e; flex:0 0 auto; position:relative; background:#fff; }
+.shipping-option.is-selected .shipping-option__radio{ border-color:#5B1824; }
+.shipping-option.is-selected .shipping-option__radio::after{ content:''; position:absolute; inset:3px; border-radius:50%; background:#5B1824; }
+.shipping-option__content{ display:flex; flex-direction:column; flex:1 1 auto; min-width:0; }
+.shipping-option__name{ font-weight:700; font-size:.9rem; color:#3d2f2c; line-height:1.35; }
+.shipping-option__desc{ font-size:.78rem; color:#7a6f6c; line-height:1.5; }
+.shipping-option__price{ font-weight:700; font-size:.9rem; color:#5B1824; white-space:nowrap; }
+.shipping-option--compact{ padding:.7rem .8rem; }
+.shipping-options__hint{ margin:.2rem 0; font-size:.8rem; color:#7a6f6c; line-height:1.6; }
+.shipping-options__hint.is-error{ color:#a23b3b; }
+.cart-shipping{ margin:.4rem 0 1rem; padding:.9rem; border:1px dashed rgba(91,24,36,.22); background:#fff; }
+.cart-shipping__title{ margin:0 0 .6rem; font-size:.72rem; font-weight:700; letter-spacing:.12em; text-transform:uppercase; color:#5B1824; }
+.cart-shipping__fields{ display:grid; grid-template-columns:1fr 1fr; gap:.5rem; }
+.cart-shipping__fields .form-input{ padding:.55rem .6rem; font-size:.82rem; }
+.cart-shipping__fields .btn{ grid-column:1 / -1; }
+.cart-shipping .shipping-options{ margin-top:.6rem; }
+.cart-shipping .shipping-option__name{ font-size:.8rem; }
+.cart-shipping .shipping-option__price{ font-size:.8rem; }
+
+/* Admin: editor de transportistas y zonas */
+.admin-ship-carriers{ display:flex; flex-direction:column; gap:.5rem; }
+.admin-ship-carrier{ display:flex; align-items:center; justify-content:space-between; gap:1rem; flex-wrap:wrap; padding:.55rem .7rem; border:1px solid rgba(91,24,36,.12); background:#fff; }
+.admin-ship-carrier .admin-check{ padding-top:0; }
+.admin-ship-carrier__eta{ display:flex; align-items:center; gap:.35rem; font-size:.8rem; color:#6a5f5b; }
+.admin-ship-carrier__eta .form-input{ width:65px; padding:.35rem .4rem; }
+.admin-ship-zones th,.admin-ship-zones td{ font-size:.78rem; padding:.5rem .45rem; }
+.admin-ship-zones .form-input{ width:90px; padding:.4rem .45rem; font-size:.8rem; }
+
+[data-theme="dark"] .shipping-option{ background:#2A2222; border-color:rgba(240,232,228,.14); }
+[data-theme="dark"] .shipping-option.is-selected{ border-color:#E0C48D; box-shadow: inset 0 0 0 1px #E0C48D; }
+[data-theme="dark"] .shipping-option__radio{ background:#2A2222; border-color:#B89A72; }
+[data-theme="dark"] .shipping-option.is-selected .shipping-option__radio{ border-color:#E0C48D; }
+[data-theme="dark"] .shipping-option.is-selected .shipping-option__radio::after{ background:#E0C48D; }
+[data-theme="dark"] .shipping-option__name{ color:#F0E8E4; }
+[data-theme="dark"] .shipping-option__desc{ color:#C9BEBB; }
+[data-theme="dark"] .shipping-option__price{ color:#E0C48D; }
+[data-theme="dark"] .checkout-ship-hint,.shipping-options__hint{ color:#C9BEBB; }
+[data-theme="dark"] .cart-shipping{ background:#241C1C; border-color:rgba(240,232,228,.18); }
+[data-theme="dark"] .cart-shipping__title{ color:#E0C48D; }
+[data-theme="dark"] .admin-ship-carrier{ background:#2A1F1F; border-color:rgba(240,232,228,.08); }
+[data-theme="dark"] .admin-ship-carrier__eta{ color:#D6CCCA; }

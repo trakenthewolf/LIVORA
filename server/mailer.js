@@ -177,8 +177,19 @@ function orderStatusEmail({ order, status, storeName }) {
   }).join('');
   const total = Number(order.total||0).toLocaleString('es-AR',{style:'currency',currency:'ARS',maximumFractionDigits:0});
   const brand = (storeName || 'LIVORA').replace(/[<>]/g,'');
+  const ship = order.shipping || null;
+  const esc = (v) => String(v == null ? '' : v).replace(/[<>]/g,'');
+  const shipInfo = ship ? {
+    carrier: esc(ship.carrierName || ship.id || ''),
+    pickup: !!ship.pickup,
+    eta: (Number(ship.etaMin||0) > 0 && Number(ship.etaMax||0) > 0) ? `${Number(ship.etaMin)} a ${Number(ship.etaMax)} días hábiles` : '',
+    address: [order.customer?.address, order.customer?.city, order.customer?.province, order.customer?.postalCode].filter(Boolean).map(esc).join(', ')
+  } : null;
+  const shipLine = shipInfo
+    ? `${shipInfo.carrier}${shipInfo.pickup ? ' (retiro en local)' : ''}${shipInfo.eta ? ' · ' + shipInfo.eta : ''}`
+    : '';
   const subject = `${brand} - ${label} (${num})`;
-  const text = `${brand} - ${label}\nPedido: ${num}\nHola ${name}, ${msg}\nTotal: ${total}`;
+  const text = `${brand} - ${label}\nPedido: ${num}\nHola ${name}, ${msg}\nTotal: ${total}${shipLine ? '\nEnvío: ' + shipLine : ''}${shipInfo && !shipInfo.pickup && shipInfo.address ? '\nDirección: ' + shipInfo.address : ''}`;
   const html = `
   <div style="margin:0;padding:32px 16px;background:#FBF8F5;font-family:Arial,sans-serif;color:#3d2f2c;">
     <div style="max-width:620px;margin:0 auto;background:#ffffff;border:1px solid #eadfd8;padding:32px;">
@@ -191,6 +202,10 @@ function orderStatusEmail({ order, status, storeName }) {
         <p style="margin:0 0 6px"><strong>Estado:</strong> ${label}</p>
         <p style="margin:0"><strong>Total:</strong> ${total}</p>
       </div>
+      ${shipInfo ? `<div style="background:#FBF8F5;border:1px solid #eadfd8;padding:14px 16px;border-radius:6px;margin-top:12px">
+        <p style="margin:0 0 6px"><strong>Envío:</strong> ${shipLine}</p>
+        ${(!shipInfo.pickup && shipInfo.address) ? `<p style="margin:0"><strong>Dirección:</strong> ${shipInfo.address}</p>` : `<p style="margin:0">Retirás tu pedido en nuestro local de ${esc(brand)}.</p>`}
+      </div>` : ''}
       ${itemsHtml ? `<div style="margin-top:16px"><p style="margin:0 0 8px"><strong>Detalle:</strong></p><ul style="padding-left:18px;margin:0">${itemsHtml}</ul></div>` : ''}
       <p style="font-size:12px;color:#777;margin-top:22px">Si tenés alguna consulta, respondé este mensaje.</p>
     </div>

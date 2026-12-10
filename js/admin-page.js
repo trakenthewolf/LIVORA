@@ -362,6 +362,7 @@
             </div>
             <div class="admin-order-card__actions">
               <button class="btn btn--outline" data-view-order="${o.id}" type="button"><span>Ver detalle / Remito</span></button>
+              <button class="admin-link admin-link--danger" data-delete-order="${escapeHtml(o.id)}" data-order-label="${escapeHtml(o.number || o.id)}" type="button">Eliminar pedido</button>
             </div>
             <div class="admin-order-detail" id="order-detail-${escapeHtml(o.id)}" style="display:none"></div>
           </article>`;
@@ -418,6 +419,25 @@
         detail.scrollIntoView({behavior:'smooth', block:'nearest'});
       });
     });
+    document.querySelectorAll('[data-delete-order]').forEach(btn => {
+      btn.addEventListener('click', async ()=>{
+        const id = btn.dataset.deleteOrder;
+        const label = btn.dataset.orderLabel || id;
+        if (!confirm(`¿Eliminar el pedido ${label}? Esta acción no se puede deshacer.\n\nSi el pedido no fue enviado, el stock vuelve al inventario.`)) return;
+        btn.disabled = true;
+        btn.textContent = 'Eliminando...';
+        try {
+          await LivoraStore.api(`../api/admin/orders/${encodeURIComponent(id)}`, { method:'DELETE' });
+          ordersCache = ordersCache.filter(x => x.id !== id);
+          renderOrders();
+          await loadStats();
+        } catch(err){
+          alert(err.message || 'No se pudo eliminar el pedido');
+          btn.disabled = false;
+          btn.textContent = 'Eliminar pedido';
+        }
+      });
+    });
   }
 
   function renderOrderDetail(o, box){
@@ -448,6 +468,7 @@
           <h4>Resumen</h4>
           <p>Subtotal: <strong>${money(o.subtotal)}</strong></p>
           <p>Envío: <strong>${money(o.shippingCost)}</strong></p>
+          ${o.shipping ? `<p>Método: ${escapeHtml(o.shipping.carrierName || o.shipping.carrierId || '-')}${o.shipping.pickup ? ' (retiro en local)' : ''}${(o.shipping.etaMin || o.shipping.etaMax) ? ` · ${Number(o.shipping.etaMin||0)}-${Number(o.shipping.etaMax||0)} días hábiles` : ''}</p>` : ''}
           <p>Total: <strong>${money(o.total)}</strong></p>
           <p>Pago: ${escapeHtml(paymentLabel(o))}</p>
           ${o.payment && o.payment.proofUrl ? `<p>Comprobante: <a href=\"${escapeHtml(o.payment.proofUrl)}\" target=\"_blank\" rel=\"noopener\" style=\"text-decoration:underline;\">Ver comprobante</a></p>` : ''}
@@ -689,6 +710,75 @@
     return (cats||[]).map(c => `${c.name}: ${(c.subcategories||[]).join(', ')}`).join(' | ');
   }
 
+  function renderShippingEditor(ship){
+    const enabledEl = document.getElementById('sShippingEnabled');
+    if (enabledEl) enabledEl.checked = !ship || ship.enabled !== false;
+    const carriers = (ship && ship.carriers) || [];
+    const carriersBox = document.getElementById('shippingCarriersEditor');
+    if (carriersBox) {
+      carriersBox.innerHTML = `<div class="admin-ship-carriers">${carriers.map(c => `
+        <div class="admin-ship-carrier" data-ship-carrier="${escapeHtml(c.id)}">
+          <label class="admin-check"><input type="checkbox" data-carrier-enabled ${c.enabled !== false ? 'checked' : ''}> <span>${escapeHtml(c.name)}</span></label>
+          <span class="admin-ship-carrier__eta">Días: <input class="form-input" type="number" min="0" max="30" data-carrier-etamin value="${Number(c.etaMin||0)}"> a <input class="form-input" type="number" min="0" max="60" data-carrier-etamax value="${Number(c.etaMax||0)}"></span>
+        </div>`).join('')}</div>`;
+    }
+    const zonesBox = document.getElementById('shippingZonesEditor');
+    if (zonesBox) {
+      const cols = carriers.filter(c => c.id !== 'pickup');
+      const zones = (ship && ship.zones) || [];
+      zonesBox.innerHTML = `
+        <div class="admin-table-wrap">
+          <table class="admin-table admin-ship-zones">
+            <thead><tr><th>Zona</th>${cols.map(c => `<th>${escapeHtml(c.name)}</th>`).join('')}<th>Días extra</th></tr></thead>
+            <tbody>
+              ${zones.map(z => `
+                <tr data-ship-zone="${escapeHtml(z.id)}">
+                  <td>${escapeHtml(z.name)}</td>
+                  ${cols.map(c => `<td><input class="form-input" type="number" min="0" step="50" data-zone-price="${escapeHtml(z.id)}:${escapeHtml(c.id)}" value="${Number((z.prices||{})[c.id]||0)}"></td>`).join('')}
+                  <td><input class="form-input" type="number" min="0" max="20" data-zone-eta value="${Number(z.etaAdjust||0)}"></td>
+                </tr>`).join('')}
+            </tbody>
+          </table>
+        </div>
+        <p class="admin-help">La fila “Resto del país” se aplica cuando no hay coincidencia por provincia o código postal.</p>`;
+    }
+  }
+
+  function collectShipping(){
+    const base = (settingsCache && settingsCache.shipping) || {};
+    const enabled = !!document.getElementById('sShippingEnabled')?.checked;
+    const carriers = Array.from(document.querySelectorAll('[data-ship-carrier]')).map(row => {
+      const id = row.dataset.shipCarrier;
+      const orig = (base.carriers || []).find(c => c.id === id) || {};
+      return {
+        id,
+        name: orig.name || id,
+        enabled: row.querySelector('[data-carrier-enabled]') ? row.querySelector('[data-carrier-enabled]').checked : true,
+        etaMin: Number(row.querySelector('[data-carrier-etamin]')?.value || 0),
+        etaMax: Number(row.querySelector('[data-carrier-etamax]')?.value || 0)
+      };
+    });
+    const zones = Array.from(document.querySelectorAll('[data-ship-zone]')).map(row => {
+      const id = row.dataset.shipZone;
+      const orig = (base.zones || []).find(z => z.id === id) || { id, name: id };
+      const prices = {};
+      row.querySelectorAll('[data-zone-price]').forEach(inp => {
+        const parts = String(inp.dataset.zonePrice || '').split(':');
+        if (parts[1]) prices[parts[1]] = Number(inp.value || 0);
+      });
+      prices.pickup = 0;
+      return {
+        id,
+        name: orig.name || id,
+        provinces: orig.provinces || [],
+        cpRanges: orig.cpRanges || [],
+        etaAdjust: Number(row.querySelector('[data-zone-eta]')?.value || 0),
+        prices
+      };
+    });
+    return { enabled, origin: base.origin || undefined, carriers, zones };
+  }
+
   async function loadSettings(){
     try {
       const data = await LivoraStore.api('../api/admin/settings');
@@ -704,6 +794,7 @@
       set('sAnnouncement', s.announcement); set('sMpToken', s.mercadoPagoAccessToken);
       set('sBankAlias', s.bankAlias); set('sBankCbu', s.bankCbu); set('sBankHolder', s.bankHolder); set('sBankName', s.bankName || 'Santander'); set('sBankAccount', s.bankAccount || '');
       set('sPromoText', s.promoBannerText); set('sPromoLink', s.promoBannerLink);
+      renderShippingEditor(s.shipping || {});
       const pe = document.getElementById('sPromoEnabled'); if(pe) pe.checked = !!s.promoBannerEnabled;
       set('sCategories', categoriesToText(s.categories || []));
       categories = s.categories && s.categories.length ? s.categories : categories;
@@ -758,9 +849,10 @@
 
   document.getElementById('shippingForm')?.addEventListener('submit', async (e)=>{
     e.preventDefault();
-    await saveSettingsPatch({
+    const saved = await saveSettingsPatch({
       freeShippingMin: Number(document.getElementById('sFreeShippingMin').value || 0),
       shippingFlat: Number(document.getElementById('sShippingFlat').value || 0),
+      shipping: collectShipping(),
       mercadoPagoAccessToken: document.getElementById('sMpToken').value.trim(),
       bankAlias: document.getElementById('sBankAlias').value.trim(),
       bankCbu: document.getElementById('sBankCbu').value.trim(),
@@ -768,6 +860,7 @@
       bankName: document.getElementById('sBankName').value.trim() || 'Santander',
       bankAccount: (document.getElementById('sBankAccount')?.value || '').trim(),
     }, document.getElementById('shippingError'), document.getElementById('shippingSuccess'), e.submitter);
+    if (saved && saved.shipping) renderShippingEditor(saved.shipping);
   });
 
   // ---- Stats / dashboard ----

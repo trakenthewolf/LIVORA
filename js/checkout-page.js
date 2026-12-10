@@ -9,9 +9,171 @@
   const submitBtn = document.getElementById('checkoutSubmit');
   const resultEl = document.getElementById('checkoutResult');
   const layoutEl = document.getElementById('checkoutLayout');
+  const provinceEl = document.getElementById('checkoutProvince');
+  const postalEl = document.getElementById('checkoutPostalCode');
+  const cityEl = document.getElementById('checkoutCity');
+  const addressEl = document.getElementById('checkoutAddress');
+  const shipOptionsEl = document.getElementById('shippingOptions');
+  const shipHintEl = document.getElementById('shippingHint');
+
+  const FALLBACK_PROVINCES = [
+    'Buenos Aires','CABA','Catamarca','Chaco','Chubut','Córdoba','Corrientes','Entre Ríos','Formosa','Jujuy','La Pampa','La Rioja','Mendoza','Misiones','Neuquén','Río Negro','Salta','San Juan','San Luis','Santa Cruz','Santa Fe','Santiago del Estero','Tierra del Fuego','Tucumán'
+  ];
+  const SHIP_KEY = 'livora_shipping_selection';
+  const shippingState = { quote: null, selected: null, loading: false, error: null };
+  let shippingSeq = 0;
 
   function imgSrc(src){ if(!src) return '../assets/images/placeholder-conjunto.svg'; if(/^https?:\/\//.test(src)||src.startsWith('/')) return src; return '../'+src.replace(/^\.\//,''); }
-  function shippingFor(subtotal){ const min=Number(LEVEECEIA_CONFIG.freeShippingMin||120000); const flat=Number(LEVEECEIA_CONFIG.shippingFlat||6000); if(subtotal<=0) return 0; return subtotal>=min?0:flat; }
+  function money(v){ return LivoraStore.money(v); }
+
+  function fillProvinces(){
+    if (!provinceEl) return;
+    const list = (window.LEVEECEIA_CONFIG && Array.isArray(window.LEVEECEIA_CONFIG.provinces) && window.LEVEECEIA_CONFIG.provinces.length)
+      ? window.LEVEECEIA_CONFIG.provinces
+      : FALLBACK_PROVINCES;
+    const current = provinceEl.value;
+    provinceEl.innerHTML = '<option value="">Elegí tu provincia</option>' + list.map(p => `<option value="${p}">${p}</option>`).join('');
+    if (current && list.includes(current)) provinceEl.value = current;
+  }
+
+  function readStoredShipping(){
+    try { return JSON.parse(localStorage.getItem(SHIP_KEY) || 'null'); } catch(e) { return null; }
+  }
+  function saveStoredShipping(){
+    try {
+      if (!shippingState.selected) { localStorage.removeItem(SHIP_KEY); return; }
+      localStorage.setItem(SHIP_KEY, JSON.stringify({
+        carrierId: shippingState.selected.id,
+        price: shippingState.selected.price,
+        pickup: !!shippingState.selected.pickup,
+        province: provinceEl ? provinceEl.value : '',
+        postalCode: postalEl ? postalEl.value.trim() : ''
+      }));
+    } catch(e) { /* ignore */ }
+  }
+
+  function shippingPrice(){
+    return shippingState.selected ? Number(shippingState.selected.price || 0) : 0;
+  }
+
+  function renderShippingOptions(){
+    if (!shipOptionsEl) return;
+    if (shipHintEl) shipHintEl.style.color = '';
+    if (shippingState.loading) {
+      if (shipHintEl) shipHintEl.textContent = 'Calculando opciones de envío...';
+    }
+    if (shippingState.error) {
+      if (shipHintEl) { shipHintEl.textContent = shippingState.error; shipHintEl.style.color = '#a33'; }
+      shipOptionsEl.innerHTML = '';
+      return;
+    }
+    const q = shippingState.quote;
+    if (!q || !q.enabled) {
+      if (shipHintEl && !shippingState.loading) shipHintEl.textContent = 'El envío se coordina manualmente. Escribinos desde la página de contacto.';
+      shipOptionsEl.innerHTML = '';
+      return;
+    }
+    if (!q.options || !q.options.length) {
+      if (shipHintEl) shipHintEl.textContent = 'No hay opciones de envío para esta ubicación.';
+      shipOptionsEl.innerHTML = '';
+      return;
+    }
+    if (shipHintEl) {
+      shipHintEl.textContent = q.freeShipping
+        ? '¡Tenés envío gratis! Elegí cómo querés recibir tu pedido.'
+        : `Opciones para ${q.zone.name}. Elegí tu transportista.`;
+    }
+    shipOptionsEl.innerHTML = q.options.map(o => {
+      const eta = (o.etaMin || o.etaMax) ? `${o.etaMin} a ${o.etaMax} días hábiles` : '';
+      const priceLabel = o.pickup ? 'Sin costo' : (o.isFree ? 'Gratis' : money(o.price));
+      return `
+        <label class="shipping-option ${shippingState.selected && shippingState.selected.id === o.id ? 'is-selected' : ''}">
+          <input type="radio" name="shippingCarrier" value="${o.id}" ${shippingState.selected && shippingState.selected.id === o.id ? 'checked' : ''}>
+          <span class="shipping-option__radio"></span>
+          <span class="shipping-option__content">
+            <span class="shipping-option__name">${o.name}${o.pickup ? ' · Retiro sin costo' : ''}</span>
+            <span class="shipping-option__desc">${eta}${o.pickup ? ' · Retirás en el local de LIVORA' : ''}</span>
+          </span>
+          <span class="shipping-option__price">${priceLabel}</span>
+        </label>`;
+    }).join('');
+    shipOptionsEl.querySelectorAll('input[name="shippingCarrier"]').forEach(r => {
+      r.addEventListener('change', () => {
+        const opt = (shippingState.quote.options || []).find(o => o.id === r.value) || null;
+        shippingState.selected = opt;
+        applySelectedShipping();
+        renderShippingOptions();
+        renderSummary();
+      });
+    });
+  }
+
+  function applySelectedShipping(){
+    const pickup = !!(shippingState.selected && shippingState.selected.pickup);
+    if (addressEl) {
+      addressEl.required = !pickup;
+      addressEl.placeholder = pickup ? 'No hace falta: retirás en el local' : 'Calle, número, piso/depto';
+      if (pickup) addressEl.value = '';
+    }
+    if (cityEl) {
+      cityEl.required = !pickup;
+      if (pickup) cityEl.value = (window.LEVEECEIA_CONFIG && window.LEVEECEIA_CONFIG.city) || 'Mendoza';
+    }
+    saveStoredShipping();
+  }
+
+  async function fetchShippingQuote(){
+    if (!provinceEl || !postalEl) return;
+    const province = provinceEl.value;
+    const postalCode = postalEl.value.trim();
+    if (!province) {
+      shippingState.quote = null; shippingState.selected = null; shippingState.error = null;
+      renderShippingOptions(); renderSummary();
+      return;
+    }
+    shippingState.loading = true;
+    const seq = ++shippingSeq;
+    renderShippingOptions();
+    try {
+      const q = await LivoraStore.api('../api/shipping/quote', {
+        method: 'POST',
+        body: JSON.stringify({ province, postalCode, subtotal: LivoraStore.subtotal() })
+      });
+      if (seq !== shippingSeq) return;
+      shippingState.quote = q;
+      shippingState.error = null;
+      const stored = readStoredShipping();
+      const prev = shippingState.selected && shippingState.selected.id;
+      let pick = null;
+      if (q.options && q.options.length) {
+        pick = q.options.find(o => o.id === prev)
+          || (stored && q.options.find(o => o.id === stored.carrierId))
+          || q.options.filter(o => !o.pickup).sort((a,b) => a.price - b.price)[0]
+          || q.options[0];
+      }
+      shippingState.selected = pick || null;
+      applySelectedShipping();
+    } catch(e) {
+      if (seq !== shippingSeq) return;
+      shippingState.quote = null;
+      shippingState.selected = null;
+      shippingState.error = e.message || 'No pudimos calcular el envío. Intentá de nuevo.';
+    } finally {
+      if (seq !== shippingSeq) return;
+      shippingState.loading = false;
+      renderShippingOptions();
+      renderSummary();
+    }
+  }
+
+  let shipTimer = null;
+  function scheduleShippingQuote(){
+    clearTimeout(shipTimer);
+    shipTimer = setTimeout(fetchShippingQuote, 400);
+  }
+  provinceEl?.addEventListener('change', fetchShippingQuote);
+  postalEl?.addEventListener('input', scheduleShippingQuote);
+  window.addEventListener('livora:config', () => { fillProvinces(); if (provinceEl && provinceEl.value) fetchShippingQuote(); });
 
   function renderSummary(){
     const cart = LivoraStore.getCart();
@@ -33,10 +195,11 @@
         <p class="checkout-item__total">${LivoraStore.money(it.price*it.quantity)}</p>
       </div>`;}).join('');
     const sub = LivoraStore.subtotal();
-    const ship = shippingFor(sub);
+    const ship = shippingPrice();
+    const hasShip = !!shippingState.selected;
     subtotalEl.textContent = LivoraStore.money(sub);
-    shippingEl.textContent = ship===0 ? 'Gratis' : LivoraStore.money(ship);
-    totalEl.textContent = LivoraStore.money(sub+ship);
+    shippingEl.textContent = hasShip ? (ship === 0 ? 'Gratis' : LivoraStore.money(ship)) : 'A calcular';
+    totalEl.textContent = LivoraStore.money(sub + ship);
     return true;
   }
 
@@ -198,6 +361,15 @@
     const postalOk = /^[A-Za-z0-9\-\s]{3,10}$/.test(postal);
     if(!phoneOk){ errorEl.textContent='Ingresá un teléfono válido (solo números, espacios, +, - o paréntesis).'; errorEl.style.display='block'; return; }
     if(!postalOk){ errorEl.textContent='Ingresá un código postal válido.'; errorEl.style.display='block'; return; }
+    if (!shippingState.selected && provinceEl && provinceEl.value) {
+      await fetchShippingQuote();
+    }
+    const shipEnabled = !(shippingState.quote && shippingState.quote.enabled === false);
+    if (shipEnabled && !shippingState.selected) {
+      errorEl.textContent = shippingState.error || 'Elegí un método de envío para continuar.';
+      errorEl.style.display='block';
+      return;
+    }
     const paymentMethod = selectedMethod();
     const proofInput = document.getElementById('transferProof');
     const proofFile = proofInput && proofInput.files && proofInput.files[0];
@@ -225,7 +397,8 @@
         postalCode: fd.get('postalCode'),
         notes: fd.get('notes')
       },
-      items: cart.map(i => ({ productId: i.productId || i.id, quantity: i.quantity, size: i.size || '', color: i.color || '' }))
+      items: cart.map(i => ({ productId: i.productId || i.id, quantity: i.quantity, size: i.size || '', color: i.color || '' })),
+      shippingCarrier: shippingState.selected ? shippingState.selected.id : ''
     };
 
     try {
@@ -285,10 +458,19 @@
   });
 
   (async ()=>{
+    fillProvinces();
     const handled = await handleReturn();
     if(!handled) {
       const ok = renderSummary();
-      if (ok) await prefillUser();
+      if (ok) {
+        await prefillUser();
+        const stored = readStoredShipping();
+        if (stored && provinceEl && !provinceEl.value && stored.province) {
+          provinceEl.value = stored.province;
+          if (postalEl && !postalEl.value && stored.postalCode) postalEl.value = stored.postalCode;
+        }
+        if (provinceEl && provinceEl.value) await fetchShippingQuote();
+      }
     }
   })();
 })();
