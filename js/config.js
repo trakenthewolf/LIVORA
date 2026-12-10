@@ -20,6 +20,10 @@ const LEVEECEIA_CONFIG = {
   adminUrl: 'pages/admin.html'
 };
 
+// Exponer la config en window: otros scripts la leen como window.LEVEECEIA_CONFIG
+// (una declaración `const` de nivel superior NO queda como propiedad de window).
+window.LEVEECEIA_CONFIG = LEVEECEIA_CONFIG;
+
 // Carga configuración pública desde el backend (si está corriendo)
 (async function loadPublicConfig() {
   try {
@@ -27,9 +31,7 @@ const LEVEECEIA_CONFIG = {
     const res = await fetch(base + 'api/config/public', { credentials: 'same-origin', cache: 'no-store' });
     if (!res.ok) return;
     const cfg = await res.json();
-    const fixedWa = LEVEECEIA_CONFIG.whatsapp;
     Object.assign(LEVEECEIA_CONFIG, cfg);
-    LEVEECEIA_CONFIG.whatsapp = fixedWa;
     window.__LIVORA_CONFIG_LOADED__ = true;
     window.dispatchEvent(new CustomEvent('livora:config', { detail: cfg }));
   } catch (e) { /* modo estático */ }

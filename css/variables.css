@@ -31,14 +31,14 @@
   --text-5xl: 4rem;
   --text-hero: clamp(2.5rem, 6vw, 5rem);
 
-  /* Espaciado */
+  /* Espaciado fluido: se adapta al ancho sin saltos entre breakpoints */
   --space-xs: 0.5rem;
-  --space-sm: 1rem;
-  --space-md: 1.5rem;
-  --space-lg: 2.5rem;
-  --space-xl: 4rem;
-  --space-2xl: 6rem;
-  --space-3xl: 8rem;
+  --space-sm: clamp(0.85rem, 1.6vw, 1rem);
+  --space-md: clamp(1.1rem, 2.6vw, 1.5rem);
+  --space-lg: clamp(1.75rem, 4.2vw, 2.5rem);
+  --space-xl: clamp(2.5rem, 6.5vw, 4rem);
+  --space-2xl: clamp(3rem, 8.5vw, 6rem);
+  --space-3xl: clamp(4rem, 11vw, 8rem);
 
   /* Layout */
   --container-max: 1400px;

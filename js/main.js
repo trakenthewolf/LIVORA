@@ -218,7 +218,7 @@ window.addEventListener('livora:config', () => { syncStoreLinks(); initCatalogLi
 
 function syncStoreLinks() {
   const cfg = window.LEVEECEIA_CONFIG || {};
-  const wa = '5492617581821';
+  const wa = String(cfg.whatsapp || '5492617581821').replace(/\D/g, '');
   const waUrl = wa ? `https://wa.me/${wa}` : null;
   const set = (sel, href) => { if(!href) return; document.querySelectorAll(sel).forEach(a => a.setAttribute('href', href)); };
 
@@ -247,7 +247,7 @@ function syncStoreLinks() {
   const phoneEl = document.querySelector('[data-store-phone]');
   if (phoneEl && cfg.phone) phoneEl.textContent = cfg.phone;
   const addrEl = document.querySelector('[data-store-address]');
-  const addr = [cfg.address, cfg.city, cfg.province].filter(Boolean).join(', ');
+  const addr = cfg.address || [cfg.city, cfg.province].filter(Boolean).join(', ');
   if (addrEl && addr) addrEl.textContent = addr;
   const waVal = document.getElementById('contactWhatsAppValue');
   if (waVal && wa) { waVal.href = waUrl; waVal.textContent = (cfg.phone || ('+' + wa)); }

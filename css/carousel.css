@@ -96,15 +96,19 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .collection-carousel__track {
-    animation: none;
-    flex-wrap: wrap;
-    width: 100%;
-    justify-content: center;
-  }
-
+  /* Sin animación automática, pero se mantiene como fila desplazable (no grilla) */
   .collection-carousel {
     -webkit-mask-image: none;
     mask-image: none;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: 0.5rem;
+    scrollbar-width: thin;
+  }
+
+  .collection-carousel__track {
+    animation: none;
+    flex-wrap: nowrap;
+    width: max-content;
   }
 }

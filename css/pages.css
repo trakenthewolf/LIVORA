@@ -1272,8 +1272,16 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .arrivals-carousel__track { animation: none; flex-wrap: wrap; width: 100%; }
-  .arrivals-carousel { -webkit-mask-image: none; mask-image: none; }
+  /* Sin animación automática, pero se mantiene como fila desplazable (no grilla) */
+  .arrivals-carousel {
+    -webkit-mask-image: none;
+    mask-image: none;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: 0.5rem;
+    scrollbar-width: thin;
+  }
+  .arrivals-carousel__track { animation: none; flex-wrap: nowrap; width: max-content; }
   .arrivals-alert::after { animation: none; display: none; }
   .arrivals-alert__pulse { animation: none; }
 }
